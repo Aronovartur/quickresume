@@ -1,0 +1,51 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{{ title }} — QuickResume{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title"><span class="title-icon">&#128203;</span> {{ title }}</div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.title.id_for_label }}">Job Title</label>
+        {{ form.title }}
+        {% if form.title.errors %}<ul class="errorlist">{% for e in form.title.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.company.id_for_label }}">Company</label>
+        {{ form.company }}
+        {% if form.company.errors %}<ul class="errorlist">{% for e in form.company.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.url.id_for_label }}">Job Posting URL</label>
+      {{ form.url }}
+      {% if form.url.errors %}<ul class="errorlist">{% for e in form.url.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">Optional — link to the original job posting.</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.content.id_for_label }}">Job Description</label>
+      {{ form.content }}
+      {% if form.content.errors %}<ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">Paste the full job description text. The more detail, the better the tailored resume will be.</div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <button type="submit" name="save" class="btn btn-secondary btn-lg">&#10003; Save Only</button>
+      <button type="submit" name="generate_after" value="1" class="btn btn-primary btn-lg">&#10024; Save &amp; Generate Resume</button>
+      <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

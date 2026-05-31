@@ -1,0 +1,41 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Edit Link — QuickResume{% endblock %}
+{% block page_title %}Edit Application Link{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_detail' resume_pk %}" class="btn btn-secondary btn-sm">&larr; Back to Resume</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <div class="card-title"><span class="title-icon">&#128279;</span> Edit Link</div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.label.id_for_label }}">Label</label>
+      {{ form.label }}
+      {% if form.label.errors %}<ul class="errorlist">{% for e in form.label.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.url.id_for_label }}">URL</label>
+      {{ form.url }}
+      {% if form.url.errors %}<ul class="errorlist">{% for e in form.url.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.link_type.id_for_label }}">Type</label>
+      {{ form.link_type }}
+      {% if form.link_type.errors %}<ul class="errorlist">{% for e in form.link_type.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Changes</button>
+      <a href="{% url 'tailored_resume_detail' resume_pk %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

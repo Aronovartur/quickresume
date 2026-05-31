@@ -1,0 +1,75 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}My Resumes — QuickResume{% endblock %}
+{% block page_title %}My Tailored Resumes{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'generate_resume' %}" class="btn btn-primary btn-sm">&#10024; Generate New</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#9997;</span> All Generated Resumes</div>
+  {% if resumes %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job Title</th>
+          <th>Company</th>
+          <th>Model Used</th>
+          <th>Tokens</th>
+          <th>Cost</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resume in resumes %}
+        <tr>
+          <td>
+            <a href="{% url 'tailored_resume_detail' resume.pk %}">
+              {{ resume.job_description.title|truncate_chars:40 }}
+            </a>
+          </td>
+          <td>{{ resume.job_description.company|default:"—" }}</td>
+          <td>
+            <span class="badge badge-purple" style="font-size:10px;">
+              {{ resume.model_used|truncate_chars:28 }}
+            </span>
+          </td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {{ resume.total_tokens|intcomma }}
+          </td>
+          <td>{{ resume.cost_usd|format_cost }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {{ resume.created_at|date:"M j, Y g:i A" }}
+          </td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">View</a>
+            {% if resume.pdf_file %}
+            <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success btn-sm">&#8595; PDF</a>
+            {% endif %}
+            <form method="post" action="{% url 'tailored_resume_delete' resume.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete this resume? This cannot be undone.')">&#10005; Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128196;</div>
+    <h3>No tailored resumes yet</h3>
+    <p>Generate your first AI-tailored resume from a job description.</p>
+    <br>
+    <a href="{% url 'generate_resume' %}" class="btn btn-primary">&#10024; Generate Resume</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

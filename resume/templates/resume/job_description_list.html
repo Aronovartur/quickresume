@@ -1,0 +1,67 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Job Descriptions — QuickResume{% endblock %}
+{% block page_title %}Job Descriptions{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'job_description_create' %}" class="btn btn-primary btn-sm">&#43; Add New</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Saved Job Descriptions</div>
+  {% if job_descriptions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job Title</th>
+          <th>Company</th>
+          <th>Resumes</th>
+          <th>Date Added</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for jd in job_descriptions %}
+        <tr>
+          <td>
+            <strong>{{ jd.title }}</strong>
+            {% if jd.url %}
+              <a href="{{ jd.url }}" target="_blank" style="margin-left:6px;font-size:11px;color:var(--text-muted);">&#8599; posting</a>
+            {% endif %}
+          </td>
+          <td>{{ jd.company|default:"—" }}</td>
+          <td>
+            <span class="badge badge-purple">{{ jd.tailored_resumes.count }}</span>
+          </td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ jd.created_at|date:"M j, Y" }}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{% url 'generate_resume' %}?jd={{ jd.pk }}" class="btn btn-primary btn-sm">&#10024; Generate</a>
+            {% if jd.tailored_resumes.count > 0 %}
+            <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">View Resumes</a>
+            {% endif %}
+            <a href="{% url 'job_description_edit' jd.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+            <form method="post" action="{% url 'job_description_delete' jd.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete &quot;{{ jd.title }}&quot;?{% if jd.tailored_resumes.count > 0 %} This will also delete {{ jd.tailored_resumes.count }} tailored resume(s).{% endif %} This cannot be undone.')">&#10005; Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128203;</div>
+    <h3>No job descriptions yet</h3>
+    <p>Add a job description to start generating tailored resumes.</p>
+    <br>
+    <a href="{% url 'job_description_create' %}" class="btn btn-primary">&#43; Add Job Description</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

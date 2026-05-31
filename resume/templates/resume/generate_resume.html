@@ -1,0 +1,153 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Generate Resume — QuickResume{% endblock %}
+{% block page_title %}Generate Tailored Resume{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">&larr; My Resumes</a>
+{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start;">
+
+  <!-- Main Form -->
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#10024;</span> Configure Generation</div>
+
+    {% if fetch_error %}
+    <div class="alert alert-warning" style="margin-bottom:16px;">
+      <strong>Model fetch warning:</strong> {{ fetch_error }}<br>
+      <small>You can type a model ID manually below, or check your API key in <a href="{% url 'settings' %}">Settings</a>.</small>
+    </div>
+    {% endif %}
+
+    <form method="post" id="generate-form">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.master_resume.id_for_label }}">Master Resume</label>
+        {{ form.master_resume }}
+        {% if form.master_resume.errors %}<ul class="errorlist">{% for e in form.master_resume.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">
+          Don't have one? <a href="{% url 'master_resume_create' %}">Create a master resume</a> first.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.job_description.id_for_label }}">Job Description</label>
+        {{ form.job_description }}
+        {% if form.job_description.errors %}<ul class="errorlist">{% for e in form.job_description.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">
+          Don't have one? <a href="{% url 'job_description_create' %}">Add a job description</a> first.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.model_id.id_for_label }}">
+          AI Model
+          {% if models_list %}
+            <span class="badge badge-green" style="margin-left:6px;">{{ models_list|length }} available</span>
+          {% endif %}
+        </label>
+        {{ form.model_id }}
+        {% if form.model_id.errors %}<ul class="errorlist">{% for e in form.model_id.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">
+          Models are ranked for writing quality. Top picks: claude-3-5-sonnet, gpt-4o, gemini-pro.
+          <a href="{% url 'settings' %}">View full model rankings &rarr;</a>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-check" style="margin-bottom: 8px;">
+          {{ form.is_government_job }}
+          <label class="form-check-label" for="{{ form.is_government_job.id_for_label }}">
+            {{ form.is_government_job.label }}
+          </label>
+          <div class="form-help">{{ form.is_government_job.help_text }}</div>
+          {% if form.is_government_job.errors %}<ul class="errorlist">{% for e in form.is_government_job.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.notes.id_for_label }}">Notes</label>
+        {{ form.notes }}
+        {% if form.notes.errors %}<ul class="errorlist">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">Optional notes about this job application (not sent to AI).</div>
+      </div>
+
+      <div style="margin-top:8px;">
+        <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
+          &#10024; Generate Tailored Resume
+        </button>
+        <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
+          &#8987; Generating your resume with AI — this may take 15–60 seconds...
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Info Sidebar -->
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128161;</span> How It Works</div>
+      <ol style="padding-left:18px;font-size:14px;color:var(--text-muted);line-height:1.8;">
+        <li>Select your master resume template</li>
+        <li>Choose the job you're applying to</li>
+        <li>Pick an AI model (Claude recommended)</li>
+        <li>The AI tailors your resume using keywords from the job description</li>
+        <li>A PDF is automatically generated</li>
+      </ol>
+    </div>
+
+    {% if models_list %}
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#11088;</span> Top Recommended Models</div>
+      {% for model in models_list|slice:":5" %}
+      <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">
+        <div style="font-weight:600;color:var(--text);">{{ model.name|truncate_chars:35 }}</div>
+        <div style="color:var(--text-muted);font-size:11px;margin-top:2px;">
+          <span class="badge badge-purple">{{ model.recommended_for }}</span>
+          <span style="margin-left:6px;">ctx: {{ model.context_length|intcomma }}</span>
+          <span style="margin-left:6px;">{{ model.cost_tier }} cost</span>
+        </div>
+      </div>
+      {% endfor %}
+      <div style="margin-top:10px;">
+        <a href="{% url 'settings' %}" class="btn btn-secondary btn-sm" style="width:100%;text-align:center;">View All Models</a>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9881;</span> Pipeline</div>
+      {% if fetch_error %}
+        <p style="color:var(--danger);font-size:13px;">{{ fetch_error }}</p>
+        <a href="{% url 'settings' %}" class="btn btn-secondary btn-sm" style="margin-top:8px;">Configure API Key</a>
+      {% else %}
+        <div style="font-size:12px;line-height:2.2;">
+          <div>&#10003; <span style="color:var(--text-muted);">Compression</span> <span class="badge badge-green">always on</span></div>
+          {% if utility_model %}
+            <div>&#10003; <span style="color:var(--text-muted);">JD boilerplate strip</span> <span class="badge badge-gray" style="font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle;">{{ utility_model }}</span></div>
+            <div>&#10003; <span style="color:var(--text-muted);">Keyword extraction</span> <span class="badge badge-gray" style="font-size:10px;">utility model</span></div>
+          {% else %}
+            <div style="color:var(--text-muted);">&#9675; Preprocessing off <a href="{% url 'settings' %}" style="font-size:11px;">set utility model</a></div>
+          {% endif %}
+          <div>&#10024; <span style="color:var(--text-muted);">Resume generation</span> <span class="badge badge-purple">primary model</span></div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('generate-form').addEventListener('submit', function() {
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Generating...';
+    document.getElementById('loading-msg').style.display = 'block';
+  });
+</script>
+{% endblock %}

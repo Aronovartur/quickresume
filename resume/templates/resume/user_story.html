@@ -1,0 +1,46 @@
+{% extends "resume/base.html" %}
+
+{% block title %}User Story — QuickResume{% endblock %}
+{% block page_title %}User Story{% endblock %}
+
+{% block content %}
+<div style="max-width:760px;">
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#128100;</span> Candidate Background</div>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:20px;line-height:1.7;">
+      Write anything the AI should always know about you when generating resumes and cover letters —
+      career goals, tone preferences, things to emphasize or avoid, constraints, or a framing narrative.
+      This is injected verbatim into every LLM call as <strong>candidate context</strong>.
+    </p>
+
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.content.id_for_label }}">Your Story</label>
+        {{ form.content }}
+        {% if form.content.errors %}
+          <ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% endif %}
+        <div class="form-help">{{ form.content.help_text }}</div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Story</button>
+    </form>
+  </div>
+
+  <div class="card" style="border-color:rgba(108,99,255,0.3);background:rgba(108,99,255,0.05);">
+    <div class="card-title" style="font-size:14px;"><span class="title-icon">&#128161;</span> What to include</div>
+    <ul style="font-size:13px;color:var(--text-muted);line-height:2;padding-left:20px;">
+      <li><strong style="color:var(--text);">Career narrative</strong> — pivots, gaps, overarching trajectory you want foregrounded</li>
+      <li><strong style="color:var(--text);">Tone preferences</strong> — confident vs. humble, technical depth, formality level</li>
+      <li><strong style="color:var(--text);">Emphasis priorities</strong> — skills or experiences to always surface if relevant</li>
+      <li><strong style="color:var(--text);">Omissions</strong> — things to downplay or never mention (e.g., short tenures, employer names)</li>
+      <li><strong style="color:var(--text);">Constraints</strong> — remote-only, no relocation, visa status if relevant to cover letters</li>
+      <li><strong style="color:var(--text);">Audience context</strong> — industries you're targeting, roles you're avoiding</li>
+    </ul>
+  </div>
+
+</div>
+{% endblock %}

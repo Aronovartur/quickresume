@@ -1,0 +1,45 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Import Resume — QuickResume{% endblock %}
+{% block page_title %}Import Resume{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'master_resume_list' %}" class="btn btn-secondary btn-sm">&larr; Back</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:560px;">
+  <div class="card-title"><span class="title-icon">&#128196;</span> Import a Resume File</div>
+
+  <p style="color:var(--text-muted);font-size:14px;margin-bottom:20px;">
+    Upload a <code>.docx</code> or <code>.pdf</code> file. The text will be extracted and
+    pre-filled for you to review and edit before saving.
+  </p>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+    <div style="padding:14px;background:var(--bg);border-radius:8px;border:1px solid var(--border);font-size:13px;">
+      <div style="font-weight:600;margin-bottom:6px;">&#128196; .docx (Word)</div>
+      <div style="color:var(--text-muted);">
+        Headings become ALL-CAPS sections, bullet points become <code>-</code> items, tables are flattened.
+      </div>
+    </div>
+    <div style="padding:14px;background:var(--bg);border-radius:8px;border:1px solid var(--border);font-size:13px;">
+      <div style="font-weight:600;margin-bottom:6px;">&#128195; .pdf</div>
+      <div style="color:var(--text-muted);">
+        Raw text extracted page by page. You may need to clean up formatting after import.
+      </div>
+    </div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" action="{% url 'master_resume_import' %}">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label">Resume File</label>
+      <input type="file" name="resume_file" accept=".docx,.pdf"
+             class="form-control" style="padding:8px;" required>
+      <div class="form-help">Accepted formats: .docx, .pdf — Maximum recommended size: 5 MB.</div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg">&#8593; Import &amp; Review</button>
+  </form>
+</div>
+{% endblock %}

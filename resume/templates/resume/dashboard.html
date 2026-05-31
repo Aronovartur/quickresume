@@ -1,0 +1,104 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Dashboard — QuickResume{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'generate_resume' %}" class="btn btn-primary btn-sm">&#10024; Generate Resume</a>
+{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Tailored Resumes</div>
+    <div class="stat-value">{{ tailored_count }}</div>
+    <div class="stat-sub">Generated with AI</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Job Descriptions</div>
+    <div class="stat-value">{{ jd_count }}</div>
+    <div class="stat-sub">Saved positions</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Master Resumes</div>
+    <div class="stat-value">{{ master_count }}</div>
+    <div class="stat-sub">Source templates</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">API Spend</div>
+    <div class="stat-value" style="font-size:24px;">{{ total_spend|format_cost }}</div>
+    <div class="stat-sub">Total OpenRouter cost</div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card" style="margin-bottom:24px;">
+  <div class="card-title"><span class="title-icon">&#9889;</span> Quick Actions</div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+    <a href="{% url 'master_resume_create' %}" class="btn btn-secondary">&#43; Add Master Resume</a>
+    <a href="{% url 'job_description_create' %}" class="btn btn-secondary">&#43; Add Job Description</a>
+    <a href="{% url 'generate_resume' %}" class="btn btn-primary">&#10024; Generate Resume</a>
+  </div>
+</div>
+
+<!-- Recent Resumes -->
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span><span class="title-icon">&#128203;</span> Recent Tailored Resumes</span>
+    <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">View All</a>
+  </div>
+  {% if recent_resumes %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job Title</th>
+          <th>Company</th>
+          <th>Model</th>
+          <th>Cost</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resume in recent_resumes %}
+        <tr>
+          <td>
+            <a href="{% url 'tailored_resume_detail' resume.pk %}">
+              {{ resume.job_description.title|truncate_chars:40 }}
+            </a>
+          </td>
+          <td>{{ resume.job_description.company|default:"—" }}</td>
+          <td>
+            <span class="badge badge-purple" style="font-size:10px;">
+              {{ resume.model_used|truncate_chars:30 }}
+            </span>
+          </td>
+          <td>{{ resume.cost_usd|format_cost }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {{ resume.created_at|date:"M j, Y" }}
+          </td>
+          <td>
+            <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">View</a>
+            {% if resume.pdf_file %}
+            <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success btn-sm">PDF</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128196;</div>
+    <h3>No resumes yet</h3>
+    <p>Generate your first tailored resume to get started.</p>
+    <br>
+    <a href="{% url 'generate_resume' %}" class="btn btn-primary">&#10024; Generate Resume</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

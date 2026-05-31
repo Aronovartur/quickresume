@@ -1,0 +1,131 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Master Resumes — QuickResume{% endblock %}
+{% block page_title %}Master Resumes{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'master_resume_import' %}" class="btn btn-secondary btn-sm">&#8593; Import .docx</a>
+  <a href="{% url 'master_resume_create' %}" class="btn btn-primary btn-sm">&#43; Create New</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- Role filter pills -->
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;align-items:center;">
+  <span style="color:var(--text-muted);font-size:13px;margin-right:4px;">Filter by role:</span>
+  <a href="{% url 'master_resume_list' %}"
+     class="role-pill {% if not role_filter %}role-pill-active{% endif %}">
+    All
+  </a>
+  {% for value, label in role_choices %}
+    {% if value %}
+    <a href="?role={{ value }}"
+       class="role-pill {% if role_filter == value %}role-pill-active{% endif %}">
+      {{ label }}
+    </a>
+    {% endif %}
+  {% endfor %}
+</div>
+
+<style>
+  .role-pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    background: var(--bg-card);
+    transition: all var(--transition);
+    text-decoration: none;
+  }
+  .role-pill:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+  .role-pill-active { background: var(--accent); color: #fff !important; border-color: var(--accent); }
+</style>
+
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#9776;</span>
+    {% if role_filter %}
+      {% for value, label in role_choices %}{% if value == role_filter %}{{ label }}{% endif %}{% endfor %} Resumes
+    {% else %}
+      All Master Resumes
+    {% endif %}
+    <span style="font-size:13px;color:var(--text-muted);font-weight:400;margin-left:8px;">({{ resumes|length }})</span>
+  </div>
+
+  {% if resumes %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Characters</th>
+          <th>Updated</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resume in resumes %}
+        <tr>
+          <td>
+            <strong>{{ resume.name }}</strong>
+          </td>
+          <td>
+            {% if resume.target_role %}
+              <span class="badge" style="background:{{ resume.role_color }}22;color:{{ resume.role_color }};border:1px solid {{ resume.role_color }}44;">
+                {{ resume.get_target_role_display }}
+              </span>
+            {% else %}
+              <span style="color:var(--text-muted);font-size:12px;">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if resume.is_active %}
+              <span class="badge badge-green">Active</span>
+            {% else %}
+              <span class="badge badge-gray">Inactive</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted);">{{ resume.char_count|intcomma }} chars</td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ resume.updated_at|date:"M j, Y" }}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a href="{% url 'master_resume_edit' resume.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+              <form method="post" action="{% url 'master_resume_duplicate' resume.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm" title="Duplicate for a new role variant">&#128203; Dupe</button>
+              </form>
+              <a href="{% url 'generate_resume' %}?mr={{ resume.pk }}" class="btn btn-primary btn-sm">&#10024; Use</a>
+              <form method="post" action="{% url 'master_resume_delete' resume.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm"
+                  onclick="return confirm('Delete &quot;{{ resume.name }}&quot;? This cannot be undone.')">&#10005; Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128196;</div>
+    {% if role_filter %}
+      <h3>No resumes for this role yet</h3>
+      <p>Create one from scratch or <a href="{% url 'master_resume_list' %}">duplicate an existing resume</a> and change its role.</p>
+    {% else %}
+      <h3>No master resumes yet</h3>
+      <p>Create your first master resume to start generating tailored versions.</p>
+    {% endif %}
+    <br>
+    <a href="{% url 'master_resume_create' %}" class="btn btn-primary">&#43; Create Master Resume</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

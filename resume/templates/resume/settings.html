@@ -1,0 +1,267 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Settings — QuickResume{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+
+  <!-- Settings Form -->
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9881;</span> API Configuration</div>
+      <form method="post">
+        {% csrf_token %}
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.openrouter_api_key.id_for_label }}">OpenRouter API Key</label>
+          {{ form.openrouter_api_key }}
+          {% if form.openrouter_api_key.errors %}
+            <ul class="errorlist">{% for e in form.openrouter_api_key.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+          {% endif %}
+          <div class="form-help">
+            Get your key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys &#8599;</a>.
+            Stored securely in the local database.
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;">Model Delegation</div>
+
+          <div class="form-group">
+            <label class="form-label" for="{{ form.default_model.id_for_label }}">
+              &#11088; Primary Model
+            </label>
+            {{ form.default_model }}
+            {% if form.default_model.errors %}
+              <ul class="errorlist">{% for e in form.default_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">Writes the tailored resume. Use your best model here.</div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:10px;margin:4px 0 14px;padding:10px 14px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text-muted);">
+            <span>Utility model runs first:</span>
+            <span class="badge badge-gray">1. Strip JD boilerplate</span>
+            <span style="color:var(--border);">→</span>
+            <span class="badge badge-gray">2. Extract keywords</span>
+            <span style="color:var(--border);">→</span>
+            <span class="badge badge-purple">Primary model writes resume</span>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="{{ form.utility_model.id_for_label }}">
+              &#9889; Utility Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.utility_model }}
+            {% if form.utility_model.errors %}
+              <ul class="errorlist">{% for e in form.utility_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Cheap model for preprocessing. Reduces primary model input tokens by stripping
+              JD boilerplate and surfacing key requirements as a keyword list.
+              Good picks: <code>meta-llama/llama-3.1-8b-instruct</code>,
+              <code>google/gemini-flash-1.5-8b</code>,
+              <code>mistralai/mistral-7b-instruct</code>.
+              Leave blank to skip.
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Settings</button>
+      </form>
+    </div>
+
+    <!-- System Prompt -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128196;</span> Resume System Prompt</div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="{{ form.resume_system_prompt.id_for_label }}">System Prompt</label>
+          {{ form.resume_system_prompt }}
+          {% if form.resume_system_prompt.errors %}
+            <ul class="errorlist">{% for e in form.resume_system_prompt.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+          {% endif %}
+          <div class="form-help">{{ form.resume_system_prompt.help_text }}</div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+          <button type="submit" class="btn btn-primary">&#10003; Save Prompt</button>
+          <button type="submit" name="reset_prompt" value="1" class="btn btn-secondary"
+            onclick="document.getElementById('{{ form.resume_system_prompt.id_for_label }}').value='';return true;">
+            &#10005; Clear (use default)
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Account Info -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128179;</span> OpenRouter Account</div>
+      {% if account_info %}
+        {% if account_info.error %}
+          <div class="alert alert-warning">
+            Could not fetch account info: {{ account_info.error }}
+          </div>
+        {% else %}
+          <div style="font-size:14px;line-height:2.2;">
+            <div>
+              <span style="color:var(--text-muted);">Label:</span>
+              <strong>{{ account_info.label|default:"—" }}</strong>
+            </div>
+            <div>
+              <span style="color:var(--text-muted);">Usage:</span>
+              <strong style="color:var(--warning);">${{ account_info.usage|default:"0" }}</strong>
+            </div>
+            {% if account_info.limit %}
+            <div>
+              <span style="color:var(--text-muted);">Limit:</span>
+              ${{ account_info.limit }}
+            </div>
+            {% endif %}
+            <div>
+              <span style="color:var(--text-muted);">Free Tier:</span>
+              {% if account_info.is_free_tier %}
+                <span class="badge badge-green">Yes</span>
+              {% else %}
+                <span class="badge badge-gray">No</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      {% else %}
+        <p style="color:var(--text-muted);font-size:14px;">
+          Set an API key above to view account information.
+        </p>
+      {% endif %}
+    </div>
+
+    <!-- Local Spend Tally -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128200;</span> Local API Spend Tally</span>
+        <span style="font-size:22px;font-weight:800;color:var(--success);">{{ total_spend|format_cost }}</span>
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+        Tracked from {{ usage_records|length }} recent API calls (showing last 50).
+      </p>
+      {% if usage_records %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Purpose</th>
+              <th>Tokens</th>
+              <th>Cost</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rec in usage_records %}
+            <tr>
+              <td style="font-size:12px;">
+                <span class="badge badge-purple">{{ rec.model|truncate_chars:30 }}</span>
+              </td>
+              <td style="color:var(--text-muted);font-size:12px;">{{ rec.purpose }}</td>
+              <td style="color:var(--text-muted);font-size:12px;">{{ rec.total_tokens|intcomma }}</td>
+              <td style="font-size:13px;">{{ rec.cost_usd|format_cost }}</td>
+              <td style="color:var(--text-muted);font-size:12px;">{{ rec.created_at|date:"M j, Y g:i A" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:var(--text-muted);font-size:14px;">No API usage recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Model Rankings -->
+  <div>
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#11088;</span> OpenRouter Models</span>
+        {% if models_list %}
+          <span class="badge badge-green">{{ models_list|length }} models</span>
+        {% endif %}
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+        Ranked by suitability for resume writing and instruction-following.
+        <a href="{% url 'settings' %}" style="font-size:12px;">&#8635; Refresh</a>
+      </p>
+
+      {% if fetch_error %}
+        <div class="alert alert-warning">
+          {{ fetch_error }}<br>
+          <small>Check your API key above.</small>
+        </div>
+      {% elif models_list %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Model</th>
+                <th>Context</th>
+                <th>$/1M in</th>
+                <th>$/1M out</th>
+                <th>Best For</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for model in models_list %}
+              <tr>
+                <td style="color:var(--text-muted);font-size:12px;">{{ forloop.counter }}</td>
+                <td>
+                  <div style="font-size:13px;font-weight:600;">{{ model.name|truncate_chars:32 }}</div>
+                  <div style="font-size:10px;color:var(--text-muted);font-family:monospace;">{{ model.id|truncate_chars:38 }}</div>
+                </td>
+                <td style="font-size:12px;color:var(--text-muted);">
+                  {% if model.context_length >= 1000 %}
+                    {{ model.context_length|intcomma }}
+                  {% else %}
+                    {{ model.context_length }}
+                  {% endif %}
+                </td>
+                <td style="font-size:12px;">
+                  {% if model.prompt_cost_per_1m == 0 %}
+                    <span class="badge badge-green">Free</span>
+                  {% else %}
+                    ${{ model.prompt_cost_per_1m }}
+                  {% endif %}
+                </td>
+                <td style="font-size:12px;">
+                  {% if model.completion_cost_per_1m == 0 %}
+                    <span class="badge badge-green">Free</span>
+                  {% else %}
+                    ${{ model.completion_cost_per_1m }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if model.rank_score >= 95 %}
+                    <span class="badge badge-purple">{{ model.recommended_for }}</span>
+                  {% elif model.rank_score >= 80 %}
+                    <span class="badge badge-blue">{{ model.recommended_for }}</span>
+                  {% elif model.rank_score >= 60 %}
+                    <span class="badge badge-green">{{ model.recommended_for }}</span>
+                  {% else %}
+                    <span class="badge badge-gray">{{ model.recommended_for }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state" style="padding:24px;">
+          <p>No models loaded. Set an API key to view available models.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('', views.dashboard, name='dashboard'),
+    path('master-resume/', views.master_resume_list, name='master_resume_list'),
+    path('master-resume/create/', views.master_resume_create, name='master_resume_create'),
+    path('master-resume/import/', views.import_master_resume_docx, name='master_resume_import'),
+    path('master-resume/<int:pk>/edit/', views.master_resume_edit, name='master_resume_edit'),
+    path('master-resume/<int:pk>/duplicate/', views.duplicate_master_resume, name='master_resume_duplicate'),
+    path('master-resume/<int:pk>/delete/', views.master_resume_delete, name='master_resume_delete'),
+    path('job-descriptions/', views.job_description_list, name='job_description_list'),
+    path('job-descriptions/create/', views.job_description_create, name='job_description_create'),
+    path('job-descriptions/<int:pk>/edit/', views.job_description_edit, name='job_description_edit'),
+    path('job-descriptions/<int:pk>/delete/', views.job_description_delete, name='job_description_delete'),
+    path('generate/', views.generate_resume, name='generate_resume'),
+    path('resumes/', views.tailored_resume_list, name='tailored_resume_list'),
+    path('resumes/<int:pk>/', views.tailored_resume_detail, name='tailored_resume_detail'),
+    path('resumes/<int:pk>/edit/', views.tailored_resume_edit, name='tailored_resume_edit'),
+    path('resumes/<int:pk>/quick-save/', views.quick_save_resume_content, name='quick_save_resume_content'),
+    path('resumes/<int:pk>/delete/', views.tailored_resume_delete, name='tailored_resume_delete'),
+    path('resumes/<int:pk>/download/', views.download_pdf, name='download_pdf'),
+    path('resumes/<int:pk>/regenerate-pdf/', views.regenerate_pdf, name='regenerate_pdf'),
+    path('resumes/<int:resume_pk>/cover-letter/generate/', views.generate_cover_letter_view, name='generate_cover_letter'),
+    path('resumes/<int:resume_pk>/cover-letter/download/', views.download_cover_letter_pdf, name='download_cover_letter'),
+    path('resumes/<int:resume_pk>/cover-letter/delete/', views.delete_cover_letter, name='delete_cover_letter'),
+    path('resumes/<int:resume_pk>/links/add/', views.add_resume_link, name='add_resume_link'),
+    path('links/<int:pk>/edit/', views.edit_resume_link, name='edit_resume_link'),
+    path('links/<int:pk>/delete/', views.delete_resume_link, name='delete_resume_link'),
+    path('settings/', views.settings_view, name='settings'),
+    path('user-story/', views.user_story_view, name='user_story'),
+    path('api/job-descriptions/push/', views.job_description_push, name='job_description_push'),
+]

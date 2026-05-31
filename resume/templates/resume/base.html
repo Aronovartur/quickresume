@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}QuickResume{% endblock %}</title>
+  <style>
+    /* ===== CSS Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0f1117;
+      --bg-card:    #1a1d27;
+      --bg-hover:   #22253a;
+      --accent:     #6c63ff;
+      --accent-dim: #4c46b8;
+      --accent-glow:rgba(108,99,255,0.18);
+      --text:       #e2e8f0;
+      --text-muted: #8892a4;
+      --border:     #2d3148;
+      --danger:     #e05260;
+      --success:    #3ecf8e;
+      --warning:    #f6a623;
+      --info:       #38bdf8;
+      --sidebar-w:  240px;
+      --radius:     8px;
+      --transition: 0.18s ease;
+    }
+
+    :root[data-theme="light"] {
+      --bg:         #f8fafc;
+      --bg-card:    #ffffff;
+      --bg-hover:   #f1f5f9;
+      --accent:     #6c63ff;
+      --accent-dim: #4c46b8;
+      --accent-glow:rgba(108,99,255,0.10);
+      --text:       #1e293b;
+      --text-muted: #64748b;
+      --border:     #e2e8f0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { color: #a39dff; text-decoration: underline; }
+
+    /* ===== Layout ===== */
+    .app-wrapper {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ===== Sidebar ===== */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 100;
+      overflow-y: auto;
+    }
+
+    .sidebar-brand {
+      padding: 24px 20px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-brand .brand-name {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    .sidebar-brand .brand-name span { color: var(--accent); }
+    .sidebar-brand .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sidebar-nav {
+      padding: 16px 0;
+      flex: 1;
+    }
+    .sidebar-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 12px 20px 6px;
+    }
+    .sidebar-nav a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      transition: background var(--transition), color var(--transition);
+      border-left: 3px solid transparent;
+    }
+    .sidebar-nav a:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .sidebar-nav a.active {
+      background: var(--accent-glow);
+      color: var(--accent);
+      border-left-color: var(--accent);
+    }
+    .sidebar-nav .nav-icon {
+      font-size: 16px;
+      width: 18px;
+      text-align: center;
+    }
+
+    .sidebar-footer {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ===== Main Content ===== */
+    .main-content {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      padding: 16px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+    .page-body {
+      padding: 32px;
+      flex: 1;
+    }
+
+    /* ===== Flash Messages ===== */
+    .messages-container {
+      margin-bottom: 20px;
+    }
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      font-size: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid transparent;
+    }
+    .alert-success { background: rgba(62,207,142,0.12); border-color: rgba(62,207,142,0.3); color: var(--success); }
+    .alert-error, .alert-danger { background: rgba(224,82,96,0.12); border-color: rgba(224,82,96,0.3); color: var(--danger); }
+    .alert-warning { background: rgba(246,166,35,0.12); border-color: rgba(246,166,35,0.3); color: var(--warning); }
+    .alert-info { background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.3); color: var(--info); }
+
+    /* ===== Cards ===== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .title-icon { color: var(--accent); }
+
+    /* ===== Stat Cards ===== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent);
+    }
+    .stat-card .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .stat-card .stat-value {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1;
+    }
+    .stat-card .stat-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* ===== Tables ===== */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    thead {
+      background: var(--bg-hover);
+    }
+    th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-hover); }
+
+    /* ===== Buttons ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all var(--transition);
+      text-decoration: none;
+      white-space: nowrap;
+      line-height: 1.4;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-dim);
+      color: #fff;
+      text-decoration: none;
+    }
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .btn-danger {
+      background: transparent;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+    .btn-danger:hover {
+      background: rgba(224,82,96,0.15);
+      color: var(--danger);
+      text-decoration: none;
+    }
+    .btn-success {
+      background: var(--success);
+      color: #0a2a1c;
+    }
+    .btn-success:hover {
+      background: #2fa870;
+      color: #0a2a1c;
+      text-decoration: none;
+    }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+    .btn-lg { padding: 12px 28px; font-size: 16px; }
+
+    /* ===== Forms ===== */
+    .form-group { margin-bottom: 20px; }
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-control {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 9px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none;
+    }
+    .form-control:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .form-control.monospace {
+      font-family: 'Menlo', 'Monaco', 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    select.form-control {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238892a4' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 36px;
+    }
+    .form-help {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+    .form-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .form-check-input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+    .form-check-label { font-size: 14px; color: var(--text); }
+    .errorlist {
+      list-style: none;
+      margin-top: 5px;
+    }
+    .errorlist li {
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    /* ===== Badges ===== */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-purple { background: rgba(108,99,255,0.2); color: #a39dff; }
+    .badge-green  { background: rgba(62,207,142,0.15); color: var(--success); }
+    .badge-red    { background: rgba(224,82,96,0.15); color: var(--danger); }
+    .badge-yellow { background: rgba(246,166,35,0.15); color: var(--warning); }
+    .badge-blue   { background: rgba(56,189,248,0.15); color: var(--info); }
+    .badge-gray   { background: rgba(136,146,164,0.15); color: var(--text-muted); }
+
+    /* ===== Misc ===== */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-muted);
+    }
+    .empty-state .empty-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.4;
+    }
+    .empty-state h3 { font-size: 16px; color: var(--text); margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; }
+
+    code, .code-block {
+      font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Courier New', monospace;
+    }
+
+    .pre-wrap {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .resume-content-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      font-family: 'Menlo', 'Monaco', 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text);
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .main-content { margin-left: 0; }
+      .page-body { padding: 20px; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+  </script>
+</head>
+<body>
+<div class="app-wrapper">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-name">Quick<span>Resume</span></div>
+      <div class="brand-sub">AI-Powered Resume Tailor</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Main</div>
+      <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <span class="nav-icon">&#9675;</span> Dashboard
+      </a>
+
+      <div class="sidebar-section-label">Resumes</div>
+      <a href="{% url 'master_resume_list' %}" class="{% if 'master_resume' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#9776;</span> Master Resumes
+      </a>
+      <a href="{% url 'tailored_resume_list' %}" class="{% if 'tailored_resume' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#9997;</span> My Resumes
+      </a>
+
+      <div class="sidebar-section-label">Jobs</div>
+      <a href="{% url 'job_description_list' %}" class="{% if 'job_description' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#128203;</span> Job Descriptions
+      </a>
+      <a href="{% url 'generate_resume' %}" class="{% if request.resolver_match.url_name == 'generate_resume' %}active{% endif %}">
+        <span class="nav-icon">&#10024;</span> Generate Resume
+      </a>
+
+      <div class="sidebar-section-label">System</div>
+      <a href="{% url 'user_story' %}" class="{% if request.resolver_match.url_name == 'user_story' %}active{% endif %}">
+        <span class="nav-icon">&#128100;</span> User Story
+      </a>
+      <a href="{% url 'settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+        <span class="nav-icon">&#9881;</span> Settings
+      </a>
+      <a href="/admin/" target="_blank">
+        <span class="nav-icon">&#128737;</span> Admin
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      QuickResume &mdash; Local AI Resume Tool
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">{% block page_title %}QuickResume{% endblock %}</div>
+      <div class="topbar-actions">
+        <button id="theme-toggle" class="btn btn-secondary btn-sm" aria-label="Toggle Theme" title="Toggle Theme" style="padding: 6px 10px; font-size: 14px; margin-right: 8px;">
+          <span id="theme-icon">☀️</span>
+        </button>
+        {% block topbar_actions %}{% endblock %}
+      </div>
+    </div>
+    <div class="page-body">
+      <!-- Flash Messages -->
+      {% if messages %}
+      <div class="messages-container">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">
+          <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% block extra_scripts %}{% endblock %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    
+    if (themeToggle && themeIcon) {
+      const currentTheme = document.documentElement.getAttribute('data-theme');
+      themeIcon.textContent = currentTheme === 'light' ? '🌙' : '☀️';
+
+      themeToggle.addEventListener('click', () => {
+        let theme = document.documentElement.getAttribute('data-theme');
+        if (theme === 'dark' || !theme) {
+          theme = 'light';
+          themeIcon.textContent = '🌙';
+        } else {
+          theme = 'dark';
+          themeIcon.textContent = '☀️';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+      });
+    }
+  });
+</script>
+</body>
+</html>

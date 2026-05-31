@@ -1,0 +1,481 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Application Tracker — QuickResume{% endblock %}
+{% block page_title %}Application Tracker{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'generate_resume' %}" class="btn btn-primary btn-sm">&#10024; Generate New</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .pipeline-wrap {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    align-items: flex-start;
+    padding-bottom: 16px;
+    /* give cards room to breathe when dragging */
+    min-height: 400px;
+  }
+
+  .pipeline-col {
+    flex: 0 0 260px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    min-height: 120px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  /* drop-target highlight */
+  .pipeline-col.drag-over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .pipeline-col-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg-card);
+    border-radius: var(--radius) var(--radius) 0 0;
+    z-index: 1;
+  }
+
+  .pipeline-col-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+  }
+
+  .pipeline-count {
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--bg-hover);
+    color: var(--text-muted);
+    border-radius: 20px;
+    padding: 2px 8px;
+    min-width: 24px;
+    text-align: center;
+  }
+
+  .pipeline-cards {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    /* min-height so empty cols are droppable */
+    min-height: 60px;
+  }
+
+  .pipeline-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 13px;
+    transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+    position: relative;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .pipeline-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+
+  /* card being dragged */
+  .pipeline-card.dragging {
+    opacity: 0.4;
+    cursor: grabbing;
+  }
+
+  /* ghost placeholder that sits in the gap while dragging over a column */
+  .drop-placeholder {
+    border: 2px dashed var(--accent);
+    border-radius: 6px;
+    height: 60px;
+    background: var(--accent-glow);
+    pointer-events: none;
+  }
+
+  .drag-handle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    color: var(--text-muted);
+    font-size: 14px;
+    opacity: 0.4;
+    cursor: grab;
+    line-height: 1;
+  }
+  .pipeline-card:hover .drag-handle { opacity: 0.8; }
+
+  .pipeline-card-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 3px;
+    line-height: 1.4;
+    padding-right: 20px; /* room for handle */
+  }
+
+  .pipeline-card-company {
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .pipeline-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .pipeline-card-date { font-size: 11px; color: var(--text-muted); }
+
+  .pipeline-card-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .pipeline-empty {
+    padding: 20px 14px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    opacity: 0.6;
+  }
+
+  /* toast notification */
+  #dnd-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    padding: 10px 18px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  #dnd-toast.show { opacity: 1; }
+  #dnd-toast.success { background:#d1fae5;color:#065f46;border:1px solid #6ee7b7; }
+  #dnd-toast.error   { background:#fee2e2;color:#991b1b;border:1px solid #fca5a5; }
+
+  .tracker-summary {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .tracker-stat {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    min-width: 130px;
+  }
+
+  .tracker-stat .ts-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .tracker-stat .ts-value {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Summary stats -->
+<div class="tracker-summary">
+  <div class="tracker-stat">
+    <div class="ts-label">Total</div>
+    <div class="ts-value" id="stat-total">{{ total }}</div>
+  </div>
+  <div class="tracker-stat">
+    <div class="ts-label">Active</div>
+    <div class="ts-value" style="color:var(--accent);" id="stat-active">{{ active_count }}</div>
+  </div>
+  {% for col in pipeline %}
+  <div class="tracker-stat" id="stat-{{ col.status }}">
+    <div class="ts-label">{{ col.label }}</div>
+    <div class="ts-value" style="color:{{ col.color }};">{{ col.resumes|length }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Hint -->
+<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;margin-top:-16px;">
+  &#128436; Drag cards between columns to update status instantly.
+</p>
+
+<!-- Kanban board -->
+<div class="pipeline-wrap" id="pipeline-board">
+  {% for col in pipeline %}
+  <div class="pipeline-col"
+       data-status="{{ col.status }}"
+       data-color="{{ col.color }}">
+    <div class="pipeline-col-header">
+      <span class="pipeline-col-title" style="color:{{ col.color }};">{{ col.label }}</span>
+      <span class="pipeline-count" id="count-{{ col.status }}">{{ col.resumes|length }}</span>
+    </div>
+    <div class="pipeline-cards" id="cards-{{ col.status }}">
+      {% for resume in col.resumes %}
+      <div class="pipeline-card"
+           draggable="true"
+           data-pk="{{ resume.pk }}"
+           data-status="{{ resume.status }}"
+           id="card-{{ resume.pk }}">
+        <span class="drag-handle" title="Drag to move">&#8942;&#8942;</span>
+        <div class="pipeline-card-title">
+          <a href="{% url 'tailored_resume_detail' resume.pk %}"
+             style="color:var(--text);text-decoration:none;"
+             draggable="false">
+            {{ resume.job_description.title|truncate_chars:36 }}
+          </a>
+        </div>
+        <div class="pipeline-card-company">{{ resume.job_description.company|default:"—" }}</div>
+        <div class="pipeline-card-meta">
+          {% if resume.applied_date %}
+            <span class="pipeline-card-date">&#128197; Applied {{ resume.applied_date|date:"M j" }}</span>
+          {% else %}
+            <span class="pipeline-card-date">&#128197; {{ resume.created_at|date:"M j" }}</span>
+          {% endif %}
+          {% if resume.pdf_file %}<span class="badge badge-green" style="font-size:10px;">PDF</span>{% endif %}
+          {% if resume.qa_passed %}<span class="badge badge-green" style="font-size:10px;">QA ✓</span>{% endif %}
+        </div>
+        <div class="pipeline-card-actions">
+          <a href="{% url 'tailored_resume_detail' resume.pk %}"
+             class="btn btn-secondary btn-sm" draggable="false">View</a>
+        </div>
+      </div>
+      {% empty %}
+      <div class="pipeline-empty" id="empty-{{ col.status }}">No applications</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Toast -->
+<div id="dnd-toast"></div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  // ── CSRF token (read from cookie) ──────────────────────────────────────────
+  function getCsrfToken() {
+    const name = 'csrftoken';
+    const cookies = document.cookie.split(';');
+    for (let c of cookies) {
+      const [k, v] = c.trim().split('=');
+      if (k === name) return decodeURIComponent(v);
+    }
+    return '';
+  }
+
+  // ── Toast ──────────────────────────────────────────────────────────────────
+  const toast = document.getElementById('dnd-toast');
+  let toastTimer;
+  function showToast(msg, type = 'success') {
+    toast.textContent = msg;
+    toast.className = 'show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.className = ''; }, 2800);
+  }
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  let draggedCard = null;           // the card element being dragged
+  let sourceBucket = null;          // the .pipeline-cards it came from
+  let placeholder = null;           // the dashed placeholder shown in target col
+
+  // Status values that count as "active" (must match the view logic)
+  const inactiveStatuses = new Set(['draft', 'rejected', 'withdrawn']);
+
+  // ── Helper: update column count badge ────────────────────────────────────
+  function refreshCount(cardsEl) {
+    const col = cardsEl.closest('.pipeline-col');
+    const status = col.dataset.status;
+    const n = cardsEl.querySelectorAll('.pipeline-card').length;
+    document.getElementById('count-' + status).textContent = n;
+
+    // Show/hide the "No applications" empty message
+    let emptyEl = document.getElementById('empty-' + status);
+    if (n === 0) {
+      if (!emptyEl) {
+        emptyEl = document.createElement('div');
+        emptyEl.className = 'pipeline-empty';
+        emptyEl.id = 'empty-' + status;
+        emptyEl.textContent = 'No applications';
+        cardsEl.appendChild(emptyEl);
+      }
+    } else if (emptyEl) {
+      emptyEl.remove();
+    }
+  }
+
+  // ── Card: dragstart ────────────────────────────────────────────────────────
+  document.getElementById('pipeline-board').addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.pipeline-card');
+    if (!card) return;
+    draggedCard = card;
+    sourceBucket = card.parentElement;
+    card.classList.add('dragging');
+
+    // Firefox requires setData to enable drag
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.pk);
+  });
+
+  // ── Card: dragend ──────────────────────────────────────────────────────────
+  document.getElementById('pipeline-board').addEventListener('dragend', () => {
+    if (draggedCard) draggedCard.classList.remove('dragging');
+    removePlaceholder();
+    document.querySelectorAll('.pipeline-col.drag-over')
+      .forEach(c => c.classList.remove('drag-over'));
+    draggedCard = null;
+    sourceBucket = null;
+  });
+
+  // ── Column: dragover ───────────────────────────────────────────────────────
+  document.querySelectorAll('.pipeline-col').forEach(col => {
+    col.addEventListener('dragover', (e) => {
+      if (!draggedCard) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+
+      col.classList.add('drag-over');
+      const cardsEl = col.querySelector('.pipeline-cards');
+
+      // Insert placeholder after the card the cursor is hovering over
+      const afterCard = getDragAfterElement(cardsEl, e.clientY);
+      if (!placeholder) {
+        placeholder = document.createElement('div');
+        placeholder.className = 'drop-placeholder';
+      }
+      if (afterCard) {
+        cardsEl.insertBefore(placeholder, afterCard);
+      } else {
+        cardsEl.appendChild(placeholder);
+      }
+    });
+
+    col.addEventListener('dragleave', (e) => {
+      // Only remove highlight if leaving the column entirely
+      if (!col.contains(e.relatedTarget)) {
+        col.classList.remove('drag-over');
+        removePlaceholder();
+      }
+    });
+
+    // ── Column: drop ───────────────────────────────────────────────────────
+    col.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!draggedCard) return;
+
+      const targetStatus = col.dataset.status;
+      const sourceStatus = draggedCard.dataset.status;
+      const cardsEl = col.querySelector('.pipeline-cards');
+
+      // Move card into position (replace placeholder)
+      if (placeholder && placeholder.parentElement === cardsEl) {
+        cardsEl.insertBefore(draggedCard, placeholder);
+      } else {
+        cardsEl.appendChild(draggedCard);
+      }
+      removePlaceholder();
+      col.classList.remove('drag-over');
+
+      // If same column, nothing else to do
+      if (targetStatus === sourceStatus) return;
+
+      // Optimistic UI update
+      draggedCard.dataset.status = targetStatus;
+      refreshCount(sourceBucket);
+      refreshCount(cardsEl);
+
+      // POST to server
+      const pk = draggedCard.dataset.pk;
+      const url = `/resumes/${pk}/update-status/`;
+      const body = new URLSearchParams({ status: targetStatus });
+
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': getCsrfToken(),
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body,
+        redirect: 'manual',   // we handle it ourselves
+      })
+      .then(res => {
+        // Django returns a redirect (302) on success — treat any non-5xx as OK
+        if (res.ok || res.type === 'opaqueredirect' || res.status === 302) {
+          const colTitle = col.querySelector('.pipeline-col-title').textContent.trim();
+          showToast(`Moved to ${colTitle}`, 'success');
+        } else {
+          throw new Error('Server error ' + res.status);
+        }
+      })
+      .catch(() => {
+        // Rollback: move card back to source
+        draggedCard.dataset.status = sourceStatus;
+        sourceBucket.appendChild(draggedCard);
+        refreshCount(sourceBucket);
+        refreshCount(cardsEl);
+        showToast('Failed to save — change reverted.', 'error');
+      });
+    });
+  });
+
+  // ── Utility: find the card element the cursor is above ───────────────────
+  function getDragAfterElement(container, y) {
+    const draggableCards = [...container.querySelectorAll('.pipeline-card:not(.dragging)')];
+    return draggableCards.reduce((closest, child) => {
+      const box = child.getBoundingClientRect();
+      const offset = y - box.top - box.height / 2;
+      if (offset < 0 && offset > closest.offset) {
+        return { offset, element: child };
+      }
+      return closest;
+    }, { offset: Number.NEGATIVE_INFINITY }).element;
+  }
+
+  function removePlaceholder() {
+    if (placeholder && placeholder.parentElement) {
+      placeholder.parentElement.removeChild(placeholder);
+    }
+    placeholder = null;
+  }
+})();
+</script>
+{% endblock %}

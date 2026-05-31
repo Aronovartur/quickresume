@@ -1,0 +1,39 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Edit Resume — QuickResume{% endblock %}
+{% block page_title %}Edit Tailored Resume{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">&larr; Back to Resume</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title">
+    <span class="title-icon">&#9998;</span>
+    Edit: {{ resume.job_description.title }}{% if resume.job_description.company %} at {{ resume.job_description.company }}{% endif %}
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.content.id_for_label }}">Resume Content</label>
+      {{ form.content }}
+      {% if form.content.errors %}<ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">Edit the generated resume text. Changes here will be reflected when you regenerate the PDF.</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.notes.id_for_label }}">Notes</label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<ul class="errorlist">{% for e in form.notes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Changes</button>
+      <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

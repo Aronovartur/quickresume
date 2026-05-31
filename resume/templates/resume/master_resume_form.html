@@ -1,0 +1,83 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{{ title }} — QuickResume{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'master_resume_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title"><span class="title-icon">&#9776;</span> {{ title }}</div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="{{ form.name.id_for_label }}">Resume Name</label>
+        {{ form.name }}
+        {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">A short identifier, e.g. "CSM Resume — Jane Doe"</div>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="{{ form.target_role.id_for_label }}">Target Role</label>
+        {{ form.target_role }}
+        {% if form.target_role.errors %}<ul class="errorlist">{% for e in form.target_role.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">The job family this version is optimised for.</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.content.id_for_label }}">Resume Content</label>
+      {{ form.content }}
+      {% if form.content.errors %}<ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">
+        Paste your complete resume in plain text. Use ALL CAPS for section headers (e.g. WORK EXPERIENCE),
+        dashes (-) for bullet points, and keep formatting simple for best ATS compatibility.
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="form-check">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (available for resume generation)</label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button type="submit" class="btn btn-primary btn-lg">
+        {% if action == 'Create' %}&#43; Create Resume{% else %}&#10003; Save Changes{% endif %}
+      </button>
+      <a href="{% url 'master_resume_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% if resume %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Tailored Resumes Using This</div>
+  {% with tailored=resume.tailored_resumes.all %}
+  {% if tailored %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Job</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+        {% for tr in tailored %}
+        <tr>
+          <td>{{ tr.job_description }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ tr.created_at|date:"M j, Y" }}</td>
+          <td><a href="{% url 'tailored_resume_detail' tr.pk %}" class="btn btn-secondary btn-sm">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color:var(--text-muted);font-size:14px;">No tailored resumes have been generated from this master resume yet.</p>
+  {% endif %}
+  {% endwith %}
+</div>
+{% endif %}
+{% endblock %}

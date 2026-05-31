@@ -1,0 +1,331 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Resume — {{ resume.job_description.title }} — QuickResume{% endblock %}
+{% block page_title %}Tailored Resume{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">&larr; All Resumes</a>
+  <a href="{% url 'tailored_resume_edit' resume.pk %}" class="btn btn-secondary btn-sm">&#9998; Edit</a>
+  {% if resume.pdf_file %}
+  <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success btn-sm">&#8595; Download PDF</a>
+  {% endif %}
+  <form method="post" action="{% url 'regenerate_pdf' resume.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary btn-sm">&#8635; Regenerate PDF</button>
+  </form>
+  <form method="post" action="{% url 'tailored_resume_delete' resume.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger btn-sm"
+      onclick="return confirm('Delete this resume? This cannot be undone.')">&#10005; Delete</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;">
+
+  <!-- Resume Content -->
+  <div>
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128196;</span> Resume Content</span>
+        <span style="font-size:12px;color:var(--text-muted);">{{ resume.content|length|intcomma }} characters</span>
+      </div>
+      <form method="post" action="{% url 'quick_save_resume_content' resume.pk %}">
+        {% csrf_token %}
+        <textarea name="content" class="resume-content-block form-control monospace" style="width: 100%; min-height: 800px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; resize: vertical;">{{ resume.content }}</textarea>
+        <div style="margin-top: 12px; text-align: right;">
+          <button type="submit" class="btn btn-primary">Save Content</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Assessment Section -->
+    {% if resume.assessment %}
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128270;</span> Fit Assessment</div>
+      <div style="white-space:pre-wrap;font-size:14px;line-height:1.8;color:var(--text);">{{ resume.assessment }}</div>
+    </div>
+    {% endif %}
+
+    <!-- Cover Letter Section -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#9993;</span> Cover Letter</span>
+        {% if cover_letter %}
+          <div style="display:flex;gap:8px;">
+            <a href="{% url 'download_cover_letter' resume.pk %}" class="btn btn-success btn-sm">&#8595; Download PDF</a>
+            <form method="post" action="{% url 'generate_cover_letter' resume.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="model_id" value="{{ primary_model }}">
+              <button type="submit" class="btn btn-secondary btn-sm"
+                onclick="return confirm('Regenerate cover letter? This will replace the current one.')">
+                &#8635; Regenerate
+              </button>
+            </form>
+            <form method="post" action="{% url 'delete_cover_letter' resume.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete this cover letter?')">&#10005; Delete</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if cover_letter %}
+        {% if cover_letter.gaps_identified %}
+        <details style="margin-bottom:16px;">
+          <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);padding:6px 0;">
+            &#9656; Gaps identified by utility model
+          </summary>
+          <div style="margin-top:8px;padding:12px;background:var(--bg);border-radius:6px;font-size:13px;color:var(--text-muted);white-space:pre-wrap;border-left:3px solid var(--warning);">{{ cover_letter.gaps_identified }}</div>
+        </details>
+        {% endif %}
+
+        <div class="resume-content-block" style="font-family:Georgia,'Times New Roman',serif;line-height:1.8;font-size:14px;">{{ cover_letter.content }}</div>
+
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:16px;font-size:12px;color:var(--text-muted);">
+          <span>Model: <span class="badge badge-purple" style="font-size:10px;">{{ cover_letter.model_used }}</span></span>
+          <span>Tokens: {{ cover_letter.total_tokens|intcomma }}</span>
+          <span>Cost: {{ cover_letter.cost_usd|format_cost }}</span>
+          <span>Generated: {{ cover_letter.created_at|date:"M j, Y g:i A" }}</span>
+        </div>
+
+      {% else %}
+        <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">
+          No cover letter yet.
+          {% if utility_model %}
+            The utility model (<code>{{ utility_model }}</code>) will first identify gaps between
+            your resume and the JD, then the primary model will write a letter that bridges them.
+          {% else %}
+            Set a <a href="{% url 'settings' %}">utility model</a> to enable gap analysis before writing.
+          {% endif %}
+        </p>
+        <form method="post" action="{% url 'generate_cover_letter' resume.pk %}"
+              id="cl-form">
+          {% csrf_token %}
+          <input type="hidden" name="model_id" value="{{ primary_model }}">
+          <button type="submit" class="btn btn-primary" id="cl-btn">
+            &#9993; Generate Cover Letter
+          </button>
+          <div id="cl-loading" style="display:none;margin-top:12px;" class="alert alert-info">
+            &#8987; Generating cover letter — this may take 15–30 seconds…
+          </div>
+        </form>
+      {% endif %}
+    </div>
+
+    <!-- Links Section -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128279;</span> Application Links</div>
+
+      {% if links %}
+      <div class="table-wrap" style="margin-bottom:20px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Type</th>
+              <th>URL</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for link in links %}
+            <tr>
+              <td><strong>{{ link.label }}</strong></td>
+              <td>
+                {% if link.link_type == 'github' %}
+                  <span class="badge badge-gray">GitHub</span>
+                {% elif link.link_type == 'linkedin' %}
+                  <span class="badge badge-blue">LinkedIn</span>
+                {% elif link.link_type == 'portfolio' %}
+                  <span class="badge badge-purple">Portfolio</span>
+                {% elif link.link_type == 'application' %}
+                  <span class="badge badge-green">Application</span>
+                {% else %}
+                  <span class="badge badge-gray">{{ link.get_link_type_display }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <a href="{{ link.url }}" target="_blank" style="font-size:13px;">
+                  {{ link.url|truncate_chars:45 }} &#8599;
+                </a>
+              </td>
+              <td>
+                <div style="display:flex;gap:6px;">
+                  <a href="{% url 'edit_resume_link' link.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+                  <form method="post" action="{% url 'delete_resume_link' link.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm"
+                      onclick="return confirm('Delete this link?')">&#10005;</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">No links added yet.</p>
+      {% endif %}
+
+      <!-- Add Link Form -->
+      <div style="border-top:1px solid var(--border);padding-top:16px;">
+        <div class="section-title" style="font-size:13px;margin-bottom:12px;">Add a Link</div>
+        <form method="post" action="{% url 'add_resume_link' resume.pk %}">
+          {% csrf_token %}
+          <div style="display:grid;grid-template-columns:1fr 1fr 140px auto;gap:10px;align-items:end;">
+            <div>
+              <label class="form-label">Label</label>
+              {{ link_form.label }}
+            </div>
+            <div>
+              <label class="form-label">URL</label>
+              {{ link_form.url }}
+            </div>
+            <div>
+              <label class="form-label">Type</label>
+              {{ link_form.link_type }}
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary" style="white-space:nowrap;">&#43; Add</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meta Sidebar -->
+  <div>
+    <!-- Job Info -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128203;</span> Job Details</div>
+      <div style="font-size:14px;line-height:2;">
+        <div><span style="color:var(--text-muted);">Title:</span> <strong>{{ resume.job_description.title }}</strong></div>
+        {% if resume.job_description.company %}
+        <div><span style="color:var(--text-muted);">Company:</span> {{ resume.job_description.company }}</div>
+        {% endif %}
+        {% if resume.job_description.url %}
+        <div>
+          <span style="color:var(--text-muted);">Posting:</span>
+          <a href="{{ resume.job_description.url }}" target="_blank">View &#8599;</a>
+        </div>
+        {% endif %}
+        <div><span style="color:var(--text-muted);">Added:</span> {{ resume.job_description.created_at|date:"M j, Y" }}</div>
+      </div>
+    </div>
+
+    <!-- Generation Info -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9881;</span> Generation Details</div>
+      <div style="font-size:14px;line-height:2.2;">
+        <div>
+          <span style="color:var(--text-muted);">Model:</span><br>
+          <span class="badge badge-purple" style="font-size:11px;">{{ resume.model_used }}</span>
+        </div>
+        <div style="margin-top:8px;">
+          <span style="color:var(--text-muted);">Prompt tokens:</span>
+          {{ resume.prompt_tokens|intcomma }}
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">Completion tokens:</span>
+          {{ resume.completion_tokens|intcomma }}
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">Total tokens:</span>
+          {{ resume.total_tokens|intcomma }}
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">Cost:</span>
+          <strong style="color:var(--success);">{{ resume.cost_usd|format_cost }}</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-muted);">Generated:</span>
+          {{ resume.created_at|date:"M j, Y g:i A" }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Resume Info -->
+    {% if resume.master_resume %}
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9776;</span> Based On</div>
+      <div style="font-size:14px;">
+        <strong>{{ resume.master_resume.name }}</strong>
+        <div style="margin-top:8px;">
+          <a href="{% url 'master_resume_edit' resume.master_resume.pk %}" class="btn btn-secondary btn-sm">View Master</a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Notes -->
+    {% if resume.notes %}
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128221;</span> Notes</div>
+      <p style="font-size:14px;color:var(--text-muted);white-space:pre-wrap;">{{ resume.notes }}</p>
+    </div>
+    {% endif %}
+
+    <!-- PDF Status -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128196;</span> PDF</div>
+      {% if resume.pdf_file %}
+        <p style="color:var(--success);font-size:13px;margin-bottom:10px;">&#10003; PDF available</p>
+        {% if resume.qa_passed is not None %}
+          {% if resume.qa_passed %}
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
+              &#10003; QA Passed
+            </div>
+          {% else %}
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
+              &#10007; QA Failed
+            </div>
+          {% endif %}
+        {% endif %}
+        <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success" style="width:100%;text-align:center;">
+          &#8595; Download PDF
+        </a>
+      {% else %}
+        <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px;">No PDF generated yet.</p>
+      {% endif %}
+      <form method="post" action="{% url 'regenerate_pdf' resume.pk %}" style="margin-top:8px;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary" style="width:100%;">
+          &#8635; Regenerate PDF
+        </button>
+      </form>
+    </div>
+
+    <!-- Actions -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9889;</span> Actions</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a href="{% url 'generate_resume' %}?jd={{ resume.job_description.pk }}" class="btn btn-primary">
+          &#10024; Re-generate for Same Job
+        </a>
+        <a href="{% url 'generate_resume' %}" class="btn btn-secondary">
+          &#10024; New Generation
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  var clForm = document.getElementById('cl-form');
+  if (clForm) {
+    clForm.addEventListener('submit', function() {
+      document.getElementById('cl-btn').disabled = true;
+      document.getElementById('cl-btn').textContent = 'Generating…';
+      document.getElementById('cl-loading').style.display = 'block';
+    });
+  }
+</script>
+{% endblock %}
