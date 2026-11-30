@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste real resumes, API keys or other personal data. Use made-up examples instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How are you running QuickResume?
+      options:
+        - Local Docker (double-click installer or deploy-local.sh)
+        - Server with Docker Compose (deploy.sh --docker)
+        - Server native install (deploy.sh --native)
+        - Development setup (venv)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: e.g. macOS 15, Windows 11, Ubuntu 24.04
+  - type: input
+    id: model
+    attributes:
+      label: Model, if it's about generation
+      placeholder: e.g. an OpenRouter model ID, or ollama/MODEL:TAG
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error messages
+      description: For Docker, `docker compose logs` (add `-f docker-compose.local.yml` for the local setup). Remove anything personal first.
+      render: text

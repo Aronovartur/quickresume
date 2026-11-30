@@ -1,5 +1,10 @@
 # QuickResume
 
+[![Tests](https://github.com/Aronovartur/quickresume-pub/actions/workflows/tests.yml/badge.svg)](https://github.com/Aronovartur/quickresume-pub/actions/workflows/tests.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+![Django 6](https://img.shields.io/badge/django-6-0C4B33.svg)
+
 A self-hosted workspace for job hunting: keep your real experience in one
 place, tailor a resume and cover letter to each job with an AI model, check
 the result, and keep an honest record of what you actually sent.
@@ -193,6 +198,13 @@ background workers.
 - [Deploy to a server](docs/DEPLOYMENT.md): your own domain with HTTPS and accounts, updates, backups.
 - [Feature roadmap](docs/FEATURE_ROADMAP.md) and
   [design specs](docs/specs/).
+
+## Contributing
+
+Contributions are welcome, from bug reports to new job sources and resume
+templates. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, run the
+tests and open a pull request. Issues labelled `good first issue` are a good
+place to start.
 
 ## License
 
