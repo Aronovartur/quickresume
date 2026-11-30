@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase
 
 from resume.tests_checkpoints import CheckpointFixtures
 from resume.services.generation import finalize_tailored_resume_job, prepare_tailored_resume_job
-from resume.services.fidelity import CRITICAL, WARNING, check_fidelity, format_issues
+from resume.services.fidelity import CRITICAL, WARNING, _numbers, check_fidelity, format_issues
 from resume.services.prompt_safety import REDACTION, sanitize_untrusted_text
 
 MASTER = """Jane Doe
@@ -132,6 +132,23 @@ class FidelityCheckTests(SimpleTestCase):
         issues = check_fidelity(MASTER, tailored(meta='@@ Toronto, ON | Jan 2017 - Mar 2022'))
         self.assertEqual(codes(issues), {'year_not_in_master'})
         self.assertEqual(issues[0].severity, CRITICAL)
+
+    def test_year_above_a_tools_marker_is_not_a_percentage(self):
+        self.assertEqual(_numbers('@@ Remote | 2016 - 2018\n%% Zendesk'), {('2016', ''), ('2018', '')})
+
+    def test_unit_on_the_next_line_is_not_attached(self):
+        self.assertEqual(_numbers('cut costs by 40\nk-means clustering'), {('40', '')})
+        self.assertEqual(_numbers('cut costs by 40 %'), {('40', '%')})
+
+    def test_double_percent_is_never_a_unit(self):
+        self.assertEqual(_numbers('2018 %% Zendesk'), {('2018', '')})
+
+    def test_master_with_year_above_tools_marker_has_no_false_year_issue(self):
+        master = MASTER.replace(
+            '@@ Toronto, ON | Jan 2019 - Mar 2022\n',
+            '@@ Toronto, ON | Jan 2019 - Mar 2022\n%% Tableau, Python\n',
+        )
+        self.assertEqual(check_fidelity(master, tailored()), [])
 
     def test_contact_block_numbers_are_ignored(self):
         changed = tailored().replace('555-123-4567', '555-999-0000')

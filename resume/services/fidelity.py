@@ -36,7 +36,10 @@ _LABEL_RE = re.compile(r'^[A-Za-z][A-Za-z &/]{0,40}:\s+')
 
 # 30%, $1.5M, 2x, 50k, 1,200, 2021. Unit is part of the identity: a master that
 # says "30 clients" does not support "30%".
-_NUMBER_RE = re.compile(r'(?<![\w.])(\$?)(\d[\d,]*(?:\.\d+)?)\s?(%|x\b|[kmb]\b)?', re.I)
+# The unit must sit on the same line as its number (only spaces/tabs between), and a
+# '%%' tools marker is never a percent sign: otherwise a dates line ending in a year,
+# followed by a '%%' line, reads as '2018%' in raw text but '2018' line by line.
+_NUMBER_RE = re.compile(r'(?<![\w.])(\$?)(\d[\d,]*(?:\.\d+)?)[^\S\r\n]?(%(?!%)|x\b|[kmb]\b)?', re.I)
 _YEAR_RE = re.compile(r'^(?:19|20)\d{2}$')
 
 
