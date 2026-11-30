@@ -55,7 +55,7 @@ ssh root@203.0.113.10
 apt update && apt install -y git
 ```
 ```bash
-git clone https://github.com/Aronovartur/quickresume-pub.git quickresume
+git clone https://github.com/Aronovartur/quickresume.git
 ```
 ```bash
 cd quickresume

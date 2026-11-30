@@ -1,6 +1,6 @@
 # QuickResume
 
-[![Tests](https://github.com/Aronovartur/quickresume-pub/actions/workflows/tests.yml/badge.svg)](https://github.com/Aronovartur/quickresume-pub/actions/workflows/tests.yml)
+[![Tests](https://github.com/Aronovartur/quickresume/actions/workflows/tests.yml/badge.svg)](https://github.com/Aronovartur/quickresume/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 ![Django 6](https://img.shields.io/badge/django-6-0C4B33.svg)
@@ -109,7 +109,7 @@ troubleshooting.
 On an Ubuntu server, with a domain on Cloudflare:
 
 ```bash
-git clone https://github.com/Aronovartur/quickresume-pub.git quickresume && cd quickresume
+git clone https://github.com/Aronovartur/quickresume.git && cd quickresume
 ```
 ```bash
 sudo ./deploy.sh --docker
