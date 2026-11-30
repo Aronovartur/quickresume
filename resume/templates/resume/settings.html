@@ -15,14 +15,104 @@
         {% csrf_token %}
 
         <div class="form-group">
+          <p>{{ form.gmail_auto_accept }} {{ form.gmail_auto_accept.label }}</p>
+          <p class="form-help">Matched emails update the stage on sync and appear in Gmail Review as accepted (undo available). Backwards moves and unmatched emails always wait for review.</p>
+          <p>When you accept a rejection in Gmail Review:</p>
+          <p>{{ form.gmail_label_rejections }} {{ form.gmail_label_rejections.label }}</p>
+          <p>{{ form.gmail_archive_rejections }} {{ form.gmail_archive_rejections.label }}</p>
+          <p class="form-help">Both are off by default. Stage undo does not reverse Gmail filing.</p>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">Optional features</div>
+          <p class="form-help" style="margin-bottom:14px;">None of these are needed for the core workflow, and each one makes extra paid API calls. All are off by default.</p>
+        <div class="form-group">
+          <p>{{ form.fit_assessment_enabled }} {{ form.fit_assessment_enabled.label }}</p>
+          <p class="form-help">Off by default. When on, adding a job description asks your utility model for a quick Strong/Moderate/Weak fit read against your default master resume, shown as a badge on the application board — before you generate any resume. Requires a default master resume and a utility model (below).</p>
+        </div>
+        <div class="form-group">
+          <p>{{ form.gap_analysis_enabled }} {{ form.gap_analysis_enabled.label }}</p>
+          <p class="form-help">Off by default because it adds API cost. When on, moving an application to Rejected asks your primary model how your master resume could be strengthened for that role, and you review each suggestion before applying it. The manual New Analysis page also needs this on. Runs already completed stay visible when this is off.</p>
+        </div>
+        <div class="form-group">
+          <p>{{ form.postmortem_enabled }} {{ form.postmortem_enabled.label }}</p>
+          <p class="form-help">Off by default because it adds API cost. When on, moving an application to Rejected asks your primary model for a short retrospective: what likely happened, lessons, and suggested changes to your tailoring prompt. Post mortems already written stay visible when this is off.</p>
+        </div>
+        <div class="form-group">
+          <p>{{ form.followup_drafts_enabled }} {{ form.followup_drafts_enabled.label }}</p>
+          <p class="form-help">Off by default because it adds API cost. When on, each application moved to Applied runs up to four Brave searches (needs a Brave Search key) and one utility model call to research a likely recruiter and write a draft you review and send yourself. Nothing is ever sent for you. Drafts already created stay visible when this is off.</p>
+        </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="{{ form.generation_method.id_for_label }}">{{ form.generation_method.label }}</label>
+          {{ form.generation_method }}
+          {{ form.generation_method.errors }}
+          <div class="form-help">Current is the default. New builds a <a href="{% url 'factbase:home' %}">fact base</a> from your master resume
+            (a reviewed, one-way import; your masters are never changed), scores each accomplishment against the job in code,
+            asks you to approve any new role-family phrasing, then assembles and fits the page in code.
+            Only the single Generate Resume page uses New; batch generation, the queue, Advisor and agent tools always use Current.
+            Switching back to Current leaves the fact base in place.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.ollama_base_url.id_for_label }}">Ollama server address</label>
+          {{ form.ollama_base_url }}
+          {{ form.ollama_base_url.errors }}
+          <div class="form-help">For local generation, enter http://localhost:11434, save, then choose an installed Ollama model below.
+            Use its ID (ollama/model:tag) as Primary Model or Batch Model. No OpenRouter key is needed.
+            In Docker Desktop use http://host.docker.internal:11434 to reach Ollama on your computer.
+            Local resume generation uses the selected model for preprocessing and QA too. Leave blank to disable Ollama.</div>
+        </div>
+
+        <div class="form-group">
           <label class="form-label" for="{{ form.openrouter_api_key.id_for_label }}">OpenRouter API Key</label>
           {{ form.openrouter_api_key }}
           {% if form.openrouter_api_key.errors %}
             <ul class="errorlist">{% for e in form.openrouter_api_key.errors %}<li>{{ e }}</li>{% endfor %}</ul>
           {% endif %}
           <div class="form-help">
-            Get your key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys &#8599;</a>.
-            Stored securely in the local database.
+            Powers resume/cover-letter generation (Primary Model below), JD preprocessing
+            (Utility Model below), and DeepSeek company discovery in Surveillance — billed
+            per-token by OpenRouter, tracked in the Local API Spend Tally below.
+            Get a key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys &#8599;</a>.
+            Stored in the database, scoped to your account only.
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;">Surveillance API Keys</div>
+
+          <div class="form-group">
+            <label class="form-label" for="{{ form.brave_search_api_key.id_for_label }}">Brave Search API Key</label>
+            {{ form.brave_search_api_key }}
+            {% if form.brave_search_api_key.errors %}
+              <ul class="errorlist">{% for e in form.brave_search_api_key.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Same key, two different Brave plans depending on feature. The Discover
+              Companies sweep uses the regular Search plan (has a free tier). Company
+              enrichment (<code>enrich_companies_via_brave</code> — careers URL, ATS type,
+              description) uses Brave <strong>Answers</strong>, a separate paid plan
+              ($4/1,000 requests + $5/million tokens) — subscribe to it specifically or
+              enrichment will fail with a "not on the Answers plan" error even though this
+              key works fine for Discover Companies.
+              Get a key at <a href="https://brave.com/search/api/" target="_blank">brave.com/search/api &#8599;</a>.
+              Stored in the database, scoped to your account only.
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="{{ form.perplexity_api_key.id_for_label }}">Perplexity API Key</label>
+            {{ form.perplexity_api_key }}
+            {% if form.perplexity_api_key.errors %}
+              <ul class="errorlist">{% for e in form.perplexity_api_key.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Powers Perplexity-backed lookups in Surveillance: writing company descriptions
+              (<code>enrich_description</code>), and — only when explicitly selected on the
+              Discover via AI page — an alternative to Brave Search for company discovery.
+              Get a key at <a href="https://www.perplexity.ai/settings/api" target="_blank">perplexity.ai/settings/api &#8599;</a>.
+              Stored in the database, scoped to your account only.
+            </div>
           </div>
         </div>
 
@@ -37,7 +127,33 @@
             {% if form.default_model.errors %}
               <ul class="errorlist">{% for e in form.default_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
             {% endif %}
-            <div class="form-help">Writes the tailored resume. Use your best model here.</div>
+            <div class="form-help">
+              The model that actually writes your tailored resume and cover letter — pick your
+              most capable model here (format: <code>provider/model-name</code>, e.g.
+              <code>anthropic/claude-opus-4</code>). See the Available Models card to the right
+              for live pricing and a ranked suggestion list.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="{{ form.batch_model.id_for_label }}">
+              &#128230; Batch Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.batch_model }}
+            {% if form.batch_model.errors %}
+              <ul class="errorlist">{% for e in form.batch_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Used for every resume in a <a href="{% url 'batch_generate_resume' %}">Batch Generate</a>
+              run instead of the Primary Model above. A normal model id (e.g.
+              <code>anthropic/claude-haiku-4.5</code>) still generates each resume one at a time
+              through the regular API, just on a different/cheaper model. A
+              <strong>":batch"-suffixed</strong> id (e.g. <code>anthropic/claude-opus-4.1:batch</code>)
+              routes the whole run through OpenRouter's async Batch API instead &mdash; required for
+              some models, and usually ~50% cheaper, but results land anywhere from minutes to 24
+              hours later (the batch detail page checks automatically and picks them up). Leave
+              blank to fall back to the Primary Model. Ollama models run locally, one resume at a time.
+            </div>
           </div>
 
           <div style="display:flex;align-items:center;gap:10px;margin:4px 0 14px;padding:10px 14px;background:var(--bg);border-radius:6px;font-size:12px;color:var(--text-muted);">
@@ -58,12 +174,86 @@
               <ul class="errorlist">{% for e in form.utility_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
             {% endif %}
             <div class="form-help">
-              Cheap model for preprocessing. Reduces primary model input tokens by stripping
-              JD boilerplate and surfacing key requirements as a keyword list.
+              Cheap/fast model used for two things: preprocessing during generation (strips JD
+              boilerplate, extracts a keyword list — skipped entirely if this is left blank),
+              and QA-checking the finished resume PDF for garbled or truncated text (always
+              runs, falling back to a free model if this is blank).
               Good picks: <code>meta-llama/llama-3.1-8b-instruct</code>,
               <code>google/gemini-flash-1.5-8b</code>,
               <code>mistralai/mistral-7b-instruct</code>.
-              Leave blank to skip.
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;margin-top:14px;">
+            <label class="form-label" for="{{ form.vision_model.id_for_label }}">
+              &#128247; Vision Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.vision_model }}
+            <div class="form-help">{{ form.vision_model.help_text }}</div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;margin-top:14px;">
+            <label class="form-label" for="{{ form.gmail_sync_model.id_for_label }}">
+              &#128231; Gmail Sync Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.gmail_sync_model }}
+            {% if form.gmail_sync_model.errors %}
+              <ul class="errorlist">{% for e in form.gmail_sync_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Classifies each scanned email during Gmail Sync (see Gmail Connector below) to
+              decide if it moves an application's stage. Runs once per matched email — a cheap
+              or free model is plenty, no need for Primary Model here.
+              Leave blank to default to the free <code>meta-llama/llama-3.2-3b-instruct:free</code>.
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;margin-top:14px;">
+            <label class="form-label" for="{{ form.advisor_model.id_for_label }}">
+              &#128172; Advisor Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.advisor_model }}
+            {% if form.advisor_model.errors %}
+              <ul class="errorlist">{% for e in form.advisor_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Model used by the <a href="{% url 'advisor_session_list' %}">Advisor</a> chat's
+              tool-calling loop. Applied to new Advisor sessions only — existing sessions keep
+              whatever model they were created with. Leave blank to fall back to the Primary
+              Model.
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;margin-top:14px;">
+            <label class="form-label" for="{{ form.search_model.id_for_label }}">
+              &#128270; Search Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.search_model }}
+            {% if form.search_model.errors %}
+              <ul class="errorlist">{% for e in form.search_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Model used for lookups that need current facts — currently, enriching companies
+              migrated from your applications (website, careers URL, ATS, description). Pick one
+              that can search the web, e.g. <code>perplexity/sonar</code> or any model id with
+              the <code>:online</code> suffix. Leave blank to fall back to the Utility Model.
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;margin-top:14px;">
+            <label class="form-label" for="{{ form.govt_fit_model.id_for_label }}">
+              &#127963; Govt Fit Scoring Model <span style="font-weight:400;color:var(--text-muted);">(optional)</span>
+            </label>
+            {{ form.govt_fit_model }}
+            {% if form.govt_fit_model.errors %}
+              <ul class="errorlist">{% for e in form.govt_fit_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="form-help">
+              Model that reads a <a href="{% url 'govjobs_posting_list' %}">Government JD</a> against
+              your default master resume and returns Strong / Moderate / Weak plus the biggest gap.
+              About 3,000 tokens in and 150 out per posting, run only when you press Assess or run
+              <code>manage.py assess_postings</code>. A small, cheap model is plenty.
+              Leave blank to turn the model read off &mdash; it never falls back to another model.
             </div>
           </div>
         </div>
@@ -72,27 +262,274 @@
       </form>
     </div>
 
-    <!-- System Prompt -->
+    {% if user.has_usable_password %}
+    <!-- Change Password -->
     <div class="card">
-      <div class="card-title"><span class="title-icon">&#128196;</span> Resume System Prompt</div>
+      <div class="card-title"><span class="title-icon">&#128272;</span> Change Password</div>
       <form method="post">
         {% csrf_token %}
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label" for="{{ form.resume_system_prompt.id_for_label }}">System Prompt</label>
-          {{ form.resume_system_prompt }}
-          {% if form.resume_system_prompt.errors %}
-            <ul class="errorlist">{% for e in form.resume_system_prompt.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        <input type="hidden" name="form_type" value="password">
+
+        <div class="form-group">
+          <label class="form-label" for="{{ password_form.old_password.id_for_label }}">Current Password</label>
+          {{ password_form.old_password }}
+          {% if password_form.old_password.errors %}
+            <ul class="errorlist">{% for e in password_form.old_password.errors %}<li>{{ e }}</li>{% endfor %}</ul>
           {% endif %}
-          <div class="form-help">{{ form.resume_system_prompt.help_text }}</div>
         </div>
-        <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
-          <button type="submit" class="btn btn-primary">&#10003; Save Prompt</button>
-          <button type="submit" name="reset_prompt" value="1" class="btn btn-secondary"
-            onclick="document.getElementById('{{ form.resume_system_prompt.id_for_label }}').value='';return true;">
-            &#10005; Clear (use default)
-          </button>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ password_form.new_password1.id_for_label }}">New Password</label>
+          {{ password_form.new_password1 }}
+          {% if password_form.new_password1.errors %}
+            <ul class="errorlist">{% for e in password_form.new_password1.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+          {% endif %}
         </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="{{ password_form.new_password2.id_for_label }}">Confirm New Password</label>
+          {{ password_form.new_password2 }}
+          {% if password_form.new_password2.errors %}
+            <ul class="errorlist">{% for e in password_form.new_password2.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+
+        {% if password_form.non_field_errors %}
+          <ul class="errorlist">{% for e in password_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary" style="margin-top:14px;">&#10003; Change Password</button>
       </form>
+    </div>
+    {% endif %}
+
+    <!-- Resume Prompts -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128221;</span> Resume Prompts</div>
+      <p style="color:var(--text-muted);font-size:14px;">
+        Manage the system prompt used for resume tailoring — clone the built-in master prompt
+        or one of your own, edit it, and tag it to a specific model so it's picked automatically
+        whenever that model is used for generation.
+      </p>
+      <a href="{% url 'prompt_list' %}" class="btn btn-primary btn-sm">Manage Prompts &rarr;</a>
+    </div>
+
+    <!-- JD Push Token -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128279;</span> Browser Extension Push Token</div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+        Paste this into the "QuickResume API Key" field in the Brave/Chrome extension popup so job
+        descriptions you clip land in your own account. It's a long-lived secret scoped to your
+        account only — regenerating it immediately invalidates the old value, so you'll need to
+        update the extension with the new one everywhere it's pasted.
+      </p>
+      <div class="form-group" style="margin-bottom:10px;">
+        <input type="text" readonly value="{{ jd_push_token }}"
+          onclick="this.select();"
+          style="width:100%;font-family:monospace;font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);">
+      </div>
+      <form method="post" action="{% url 'regenerate_jd_push_token' %}"
+        onsubmit="return confirm('Regenerating invalidates the current token — the extension will need the new value.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">&#8635; Regenerate Token</button>
+      </form>
+    </div>
+
+    <!-- Agent (harness) API access -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#129302;</span> Agent API Access (ChatGPT)</div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+        A separate key for the agent API at <code>/api/v1/</code> (import <code>/api/v1/openapi.json</code>
+        into your GPT Action; send the key as <code>X-API-Key</code>). It is not the extension token and
+        cannot be used by the extension. Agents may start at most one resume generation every 5 minutes;
+        a second one inside that window suspends the key until you re-enable it here.
+      </p>
+      {% if new_harness_key %}
+      <div class="form-group" style="margin-bottom:10px;">
+        <p style="font-size:13px;margin-bottom:6px;"><strong>Copy this key now &mdash; it will not be shown again.</strong></p>
+        <input type="text" readonly value="{{ new_harness_key }}" onclick="this.select();"
+          style="width:100%;font-family:monospace;font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);">
+      </div>
+      {% endif %}
+      {% if harness_key %}
+        <p style="font-size:13px;margin-bottom:10px;">
+          Key <code>{{ harness_key.key_hint }}&hellip;</code> created {{ harness_key.created_at|date:"Y-m-d" }}
+          {% if harness_key.last_used_at %}&middot; last used {{ harness_key.last_used_at|date:"Y-m-d H:i" }}{% endif %}
+        </p>
+        {% if harness_key.suspended_at %}
+        <p style="font-size:13px;color:var(--danger, #e05260);margin-bottom:10px;">
+          <strong>Suspended</strong> {{ harness_key.suspended_at|date:"Y-m-d H:i" }} &mdash;
+          {{ harness_key.suspension_reason }}
+        </p>
+        <form method="post" action="{% url 'harness_reenable' %}" style="display:inline;"
+          onsubmit="return confirm('Re-enable agent access for this key?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">Re-enable agent access</button>
+        </form>
+        {% else %}
+        <p style="font-size:13px;margin-bottom:10px;">Status: <strong>Active</strong></p>
+        {% endif %}
+        <form method="post" action="{% url 'harness_key_issue' %}" style="display:inline;"
+          onsubmit="return confirm('Rotating invalidates the current key and clears any suspension.');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">&#8635; Rotate key</button>
+        </form>
+        <form method="post" action="{% url 'harness_key_revoke' %}" style="display:inline;"
+          onsubmit="return confirm('Revoke the agent key?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">Revoke</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'harness_key_issue' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">Create agent key</button>
+        </form>
+      {% endif %}
+      {% if harness_usage %}
+      <table style="width:100%;font-size:12px;margin-top:12px;">
+        {% for u in harness_usage %}
+        <tr><td>{{ u.created_at|date:"m-d H:i:s" }}</td><td>{{ u.kind }}</td>
+          <td>{{ u.method }} {{ u.path }}</td><td>{{ u.status_code|default_if_none:"" }}</td>
+          <td>{{ u.ip|default_if_none:"" }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+
+    <!-- Export My Data -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128230;</span> Export My Data</div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+        Download everything you've created here — master resumes, job descriptions, applications,
+        generated resumes and cover letters (PDFs included), prompts, Advisor chat history, resume
+        alignment analysis, and more — as one zip. Builds in the background since it can include a
+        lot of PDFs; this card updates with progress and a download link once it's ready. Your
+        OpenRouter/Brave/Perplexity API keys and Gmail OAuth tokens are never included — see the
+        exported README.txt for details.
+      </p>
+
+      {% if latest_export %}
+        <div id="export-progress" style="margin-bottom:14px;"
+          {% if latest_export.cron_job_run.status != 'running' %}hidden{% endif %}>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;height:8px;overflow:hidden;">
+            <div id="export-progress-fill" style="background:var(--accent);height:100%;width:{% widthratio latest_export.cron_job_run.current latest_export.cron_job_run.total|default:1 100 %}%;"></div>
+          </div>
+          <div id="export-progress-text" style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+            {{ latest_export.cron_job_run.current }}{% if latest_export.cron_job_run.total %} / {{ latest_export.cron_job_run.total }}{% endif %}
+            {% if latest_export.cron_job_run.current_label %} &mdash; {{ latest_export.cron_job_run.current_label }}{% endif %}
+          </div>
+        </div>
+
+        {% if latest_export.export_file %}
+          <div class="alert alert-success" style="margin-bottom:14px;">
+            Ready — {{ latest_export.created_at|date:"M j, Y g:i A" }}
+            ({{ latest_export.file_size|filesizeformat }}).
+            <a href="{% url 'data_export_download' latest_export.pk %}">Download &rarr;</a>
+          </div>
+        {% elif latest_export.cron_job_run.status == 'failed' %}
+          <div class="alert alert-error" style="margin-bottom:14px;">
+            Export failed: {{ latest_export.cron_job_run.error_message|default:"unknown error" }}
+          </div>
+        {% endif %}
+      {% endif %}
+
+      <form method="post" action="{% url 'data_export_start' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">&#128230; Start New Export</button>
+      </form>
+    </div>
+
+    {% if latest_export and latest_export.cron_job_run.status == 'running' %}
+    <script>
+      (function () {
+        var STATUS_URL = "{% url 'data_export_status' latest_export.pk %}";
+        var timer = setInterval(function () {
+          fetch(STATUS_URL)
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+              var fill = document.getElementById('export-progress-fill');
+              var text = document.getElementById('export-progress-text');
+              if (fill && data.total) {
+                var pct = Math.min(100, Math.round((data.current / data.total) * 100));
+                fill.style.width = pct + '%';
+              }
+              if (text) {
+                text.textContent = data.current + (data.total ? ' / ' + data.total : '')
+                  + (data.current_label ? ' — ' + data.current_label : '');
+              }
+              if (!data.running) {
+                clearInterval(timer);
+                location.reload();
+              }
+            })
+            .catch(function () {});
+        }, 2000);
+      })();
+    </script>
+    {% endif %}
+
+    <!-- Fit Assessment Backfill -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128202;</span> Fit Assessment Backfill</div>
+      <p class="form-help">
+        Runs the fit assessment above for your own job descriptions still in the "Saved" stage
+        that don't have one yet — useful after turning the toggle on, or for anything added
+        before you turned it on. Only touches your job descriptions, not other users'.
+      </p>
+      <form method="post" action="{% url 'fit_assessment_backfill' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">&#128202; Backfill My Saved Job Descriptions</button>
+      </form>
+    </div>
+
+    <!-- Gmail Connector -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128231;</span> Gmail Connector</div>
+
+      {% if not gmail_configured %}
+        <div class="alert alert-warning">
+          Not configured on the server yet. Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and
+          <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in the environment (Google Cloud Console &rarr;
+          APIs &amp; Services &rarr; Credentials &rarr; OAuth client ID &rarr; Web application),
+          with authorized redirect URI:
+          <div style="margin-top:8px;">
+            <input type="text" readonly value="{{ gmail_redirect_uri }}" onclick="this.select();"
+              style="width:100%;font-family:monospace;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);">
+          </div>
+        </div>
+      {% elif gmail_connection %}
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          Connected as <strong>{{ gmail_connection.email_address }}</strong>.
+          {% if gmail_connection.last_synced_at %}
+            Last synced {{ gmail_connection.last_synced_at|date:"M j, Y g:i A" }}.
+          {% else %}
+            Never synced yet — the first sync looks back 3 days.
+          {% endif %}
+        </p>
+        <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
+          Sync prepares proposed updates in <a href="{% url 'gmail_reviews' %}">Gmail Review</a>.
+          Review the suggested application, stage and supporting summary before accepting.
+          Sync never changes stages or files mail automatically. Labeling and archiving
+          accepted rejections are separate opt-in settings above. No email is sent.
+        </p>
+        <div style="display:flex;gap:10px;">
+          <form method="post" action="{% url 'gmail_sync' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-sm">&#8635; Sync Gmail Now</button>
+          </form>
+          <form method="post" action="{% url 'gmail_disconnect' %}"
+            onsubmit="return confirm('Disconnect Gmail? You can reconnect any time.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-sm">Disconnect</button>
+          </form>
+        </div>
+      {% else %}
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          Connect your Gmail account so QuickResume can scan for application-status emails
+          (interview invites, rejections, offers) and propose application updates for your review. Nothing is ever sent from your account.
+        </p>
+        <a href="{% url 'gmail_connect' %}" class="btn btn-primary btn-sm">Connect Gmail &rarr;</a>
+      {% endif %}
     </div>
 
     <!-- Account Info -->
@@ -182,86 +619,194 @@
   <div>
     <div class="card">
       <div class="card-title" style="justify-content:space-between;">
-        <span><span class="title-icon">&#11088;</span> OpenRouter Models</span>
+        <span><span class="title-icon">&#11088;</span> Available Models</span>
         {% if models_list %}
           <span class="badge badge-green">{{ models_list|length }} models</span>
         {% endif %}
       </div>
       <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
-        Ranked by suitability for resume writing and instruction-following.
+        Grouped by price, best resume writers first within each tab. Price is a blend of input and
+        output cost (input counted three times as much), since resume and posting work reads far more than it writes.
         <a href="{% url 'settings' %}" style="font-size:12px;">&#8635; Refresh</a>
       </p>
 
       {% if fetch_error %}
         <div class="alert alert-warning">
           {{ fetch_error }}<br>
-          <small>Check your API key above.</small>
+          <small>Check the provider configuration above.</small>
         </div>
-      {% elif models_list %}
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Model</th>
-                <th>Context</th>
-                <th>$/1M in</th>
-                <th>$/1M out</th>
-                <th>Best For</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for model in models_list %}
-              <tr>
-                <td style="color:var(--text-muted);font-size:12px;">{{ forloop.counter }}</td>
-                <td>
-                  <div style="font-size:13px;font-weight:600;">{{ model.name|truncate_chars:32 }}</div>
-                  <div style="font-size:10px;color:var(--text-muted);font-family:monospace;">{{ model.id|truncate_chars:38 }}</div>
-                </td>
-                <td style="font-size:12px;color:var(--text-muted);">
-                  {% if model.context_length >= 1000 %}
-                    {{ model.context_length|intcomma }}
-                  {% else %}
-                    {{ model.context_length }}
-                  {% endif %}
-                </td>
-                <td style="font-size:12px;">
-                  {% if model.prompt_cost_per_1m == 0 %}
-                    <span class="badge badge-green">Free</span>
-                  {% else %}
-                    ${{ model.prompt_cost_per_1m }}
-                  {% endif %}
-                </td>
-                <td style="font-size:12px;">
-                  {% if model.completion_cost_per_1m == 0 %}
-                    <span class="badge badge-green">Free</span>
-                  {% else %}
-                    ${{ model.completion_cost_per_1m }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if model.rank_score >= 95 %}
-                    <span class="badge badge-purple">{{ model.recommended_for }}</span>
-                  {% elif model.rank_score >= 80 %}
-                    <span class="badge badge-blue">{{ model.recommended_for }}</span>
-                  {% elif model.rank_score >= 60 %}
-                    <span class="badge badge-green">{{ model.recommended_for }}</span>
-                  {% else %}
-                    <span class="badge badge-gray">{{ model.recommended_for }}</span>
-                  {% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      {% endif %}
+      {% if models_list %}
+        <input type="text" id="model-search" class="form-control" placeholder="&#128269; Search models by name or id&hellip;"
+          style="margin-bottom:12px;" autocomplete="off">
+
+        <div class="model-tabs" role="tablist" aria-label="Models by price">
+          {% for tab in model_tabs %}
+          <button type="button" class="model-tab" role="tab" id="model-tab-{{ tab.key }}"
+                  aria-controls="model-panel-{{ tab.key }}" aria-selected="false" tabindex="-1" data-tab="{{ tab.key }}">
+            {{ tab.label }} <span class="badge badge-gray" data-count-for="{{ tab.key }}" data-total="{{ tab.models|length }}">{{ tab.models|length }}</span>
+          </button>
+          {% endfor %}
         </div>
+
+        {% for tab in model_tabs %}
+        <div class="model-panel" role="tabpanel" id="model-panel-{{ tab.key }}" aria-labelledby="model-tab-{{ tab.key }}" data-panel="{{ tab.key }}" hidden>
+          <p class="model-panel-note">{{ tab.range }}{% if tab.key == 'expensive' %}; also routers whose price varies with the model they pick{% endif %}</p>
+          {% if tab.models %}
+          <p class="model-empty" style="display:none;color:var(--text-muted);font-size:13px;padding:12px 0;">
+            No models in this tab match your search.
+          </p>
+          <div class="table-wrap">
+            <table class="models-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Model</th>
+                  <th>Context</th>
+                  <th>$/1M in</th>
+                  <th>$/1M out</th>
+                  <th>Best For</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for model in tab.models %}
+                <tr data-search="{{ model.name|lower }} {{ model.id|lower }}">
+                  <td style="color:var(--text-muted);font-size:12px;">{{ forloop.counter }}</td>
+                  <td>
+                    <div style="font-size:13px;font-weight:600;">{{ model.name|truncate_chars:32 }}</div>
+                    <div style="font-size:10px;color:var(--text-muted);font-family:monospace;">{{ model.id|truncate_chars:38 }}</div>
+                  </td>
+                  <td style="font-size:12px;color:var(--text-muted);">
+                    {% if model.context_length >= 1000 %}
+                      {{ model.context_length|intcomma }}
+                    {% else %}
+                      Unknown
+                    {% endif %}
+                  </td>
+                  <td style="font-size:12px;">
+                    {% if model.variable_price %}
+                      <span class="badge badge-yellow" title="Priced by whichever model it routes to">Varies</span>
+                    {% elif model.prompt_cost_per_1m == 0 %}
+                      <span class="badge badge-green">Free</span>
+                    {% else %}
+                      ${{ model.prompt_cost_per_1m }}
+                    {% endif %}
+                  </td>
+                  <td style="font-size:12px;">
+                    {% if model.variable_price %}
+                      <span class="badge badge-yellow" title="Priced by whichever model it routes to">Varies</span>
+                    {% elif model.completion_cost_per_1m == 0 %}
+                      <span class="badge badge-green">Free</span>
+                    {% else %}
+                      ${{ model.completion_cost_per_1m }}
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if model.rank_score >= 95 %}
+                      <span class="badge badge-purple">{{ model.recommended_for }}</span>
+                    {% elif model.rank_score >= 80 %}
+                      <span class="badge badge-blue">{{ model.recommended_for }}</span>
+                    {% elif model.rank_score >= 60 %}
+                      <span class="badge badge-green">{{ model.recommended_for }}</span>
+                    {% else %}
+                      <span class="badge badge-gray">{{ model.recommended_for }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p style="color:var(--text-muted);font-size:13px;padding:12px 0;">No models in this price range.</p>
+          {% endif %}
+        </div>
+        {% endfor %}
       {% else %}
         <div class="empty-state" style="padding:24px;">
-          <p>No models loaded. Set an API key to view available models.</p>
+          <p>No models loaded. Configure Ollama or OpenRouter above to view available models.</p>
         </div>
       {% endif %}
     </div>
   </div>
 
 </div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .model-tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--border); margin-bottom:12px; }
+  .model-tab { background:none; border:0; border-bottom:2px solid transparent; color:var(--text-muted);
+               padding:8px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; margin-bottom:-1px; }
+  .model-tab:hover { color:var(--text); }
+  .model-tab[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+  .model-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; border-radius:4px; }
+  .model-panel-note { font-size:12px; color:var(--text-muted); margin-bottom:8px; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const tabs = Array.from(document.querySelectorAll('.model-tab'));
+    if (!tabs.length) return;
+    const panels = Array.from(document.querySelectorAll('.model-panel'));
+    const input = document.getElementById('model-search');
+    const STORAGE_KEY = 'settings-model-tab';
+
+    function remembered() {
+      try { return window.localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+    }
+    function remember(key) {
+      try { window.localStorage.setItem(STORAGE_KEY, key); } catch (e) { /* private mode: fine */ }
+    }
+
+    function select(key, focus) {
+      tabs.forEach(function (tab) {
+        const on = tab.dataset.tab === key;
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.tabIndex = on ? 0 : -1;
+        if (on && focus) tab.focus();
+      });
+      panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== key; });
+      remember(key);
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () { select(tab.dataset.tab, false); });
+      tab.addEventListener('keydown', function (event) {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          select(tabs[event.key === 'Home' ? 0 : tabs.length - 1].dataset.tab, true);
+        } else if (step) {
+          event.preventDefault();
+          select(tabs[(index + step + tabs.length) % tabs.length].dataset.tab, true);
+        }
+      });
+    });
+
+    const saved = remembered();
+    select(tabs.some(function (t) { return t.dataset.tab === saved; }) ? saved : tabs[0].dataset.tab, false);
+
+    // Search covers every tab at once; each tab's badge shows how many of its models match.
+    if (!input) return;
+    input.addEventListener('input', function () {
+      const query = input.value.trim().toLowerCase();
+      panels.forEach(function (panel) {
+        let visible = 0;
+        const rows = panel.querySelectorAll('tbody tr');
+        rows.forEach(function (row) {
+          const matches = !query || row.dataset.search.includes(query);
+          row.style.display = matches ? '' : 'none';
+          if (matches) visible++;
+        });
+        const empty = panel.querySelector('.model-empty');
+        if (empty) empty.style.display = rows.length && !visible ? '' : 'none';
+        const badge = document.querySelector('[data-count-for="' + panel.dataset.panel + '"]');
+        badge.textContent = query ? visible + ' / ' + badge.dataset.total : badge.dataset.total;
+      });
+    });
+  })();
+</script>
 {% endblock %}

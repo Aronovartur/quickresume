@@ -1,0 +1,83 @@
+{% extends "resume/base.html" %}
+{% load static %}
+
+{% block title %}Interview audio setup — QuickResume{% endblock %}
+{% block page_title %}Interview audio setup{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'interview_list' %}" class="btn btn-secondary btn-sm">&larr; Interviews</a>
+<a href="{% url 'interview_record' %}" class="btn btn-primary btn-sm">&#9679; Record</a>
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'interviews/howto.css' %}">
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'interviews/howto.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="guide">
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#128161;</span> How recording works</div>
+    <p>QuickResume records two separate tracks in your browser: <strong>their audio</strong> (the meeting's sound) and <strong>your microphone</strong>.
+      Keeping them apart is what lets the transcript label who said what.</p>
+    <p>Nothing joins the call, so nobody else in the meeting sees anything. The audio goes only to your own QuickResume server and is transcribed there, on your machine.</p>
+    <p>A browser can record microphones, but it cannot hear what your speakers play. To capture the meeting's sound you route it somewhere the browser can read. There are two ways, and you can switch between them on the record page whenever you like.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#9878;</span> Which method should I use?</div>
+    <table class="compare">
+      <thead><tr><th></th><th>Browser tab</th><th>Loopback device</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Setup</th><td data-label="Browser tab">None</td><td data-label="Loopback device">Install a free virtual cable once, then route the meeting app's speaker to it</td></tr>
+        <tr><th scope="row">Works with</th><td data-label="Browser tab">Meetings in a Chrome or Edge tab: Google Meet, Teams on the web, Zoom web client</td><td data-label="Loopback device">Any app: Zoom and Teams desktop apps, Webex, phone-bridge apps, any browser</td></tr>
+        <tr><th scope="row">Browsers</th><td data-label="Browser tab">Chrome and Edge only</td><td data-label="Loopback device">Any</td></tr>
+        <tr><th scope="row">Each interview</th><td data-label="Browser tab">Pick the tab and tick “Also share tab audio” every time</td><td data-label="Loopback device">Nothing extra once it is set up</td></tr>
+        <tr><th scope="row">Easy to get wrong</th><td data-label="Browser tab">Forgetting the audio checkbox; closing the meeting tab ends the track</td><td data-label="Loopback device">Forgetting to point the meeting's speaker output at the cable</td></tr>
+      </tbody>
+    </table>
+    <p>Not sure? Start with <strong>Browser tab</strong>. If your interview is in a desktop app, or you want a setup that never changes, use a <strong>loopback device</strong>.</p>
+  </div>
+
+  <div class="card" id="methods">
+    <div class="card-title"><span class="title-icon">&#127911;</span> Set up a method</div>
+    <div data-tabs="method">
+      <div class="howto-tabs">
+        <button type="button" data-tab="tab">Browser tab</button>
+        <button type="button" data-tab="loopback">Loopback device</button>
+      </div>
+      <div data-tab-panel="tab" id="tab">{% include "interviews/_howto_tab.html" %}</div>
+      <div data-tab-panel="loopback" id="loopback">{% include "interviews/_howto_loopback.html" %}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#10003;</span> Check it before the interview</div>
+    <ol>
+      <li>Open the <a href="{% url 'interview_record' %}">record page</a>, choose <em>Browser tab</em> or <em>Loopback device</em>, pick your microphone and press <strong>Test levels</strong>.</li>
+      <li>Join a test call (or play a video in the meeting app). The <em>Their audio</em> meter should move when others talk, and <em>Your microphone</em> when you do.</li>
+      <li>Record 20 seconds and open it from the list to confirm the transcript labels both sides.</li>
+    </ol>
+    <p>If <em>Their audio</em> stays flat, the meeting's speaker output isn't routed to the loopback device. If a line appears under both “You” and “Them”, your mic is hearing the speakers — use headphones.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#9881;</span> Transcription engine</div>
+    {% if engine.available %}
+    <p><span class="badge badge-green">Installed</span> Speech model: <code>{{ engine.model }}</code>. It downloads once, the first time you transcribe, and then works offline.</p>
+    {% else %}
+    <p><span class="badge badge-yellow">Not installed</span> {{ engine.detail }}</p>
+    {% endif %}
+    <p style="color:var(--text-muted);">Transcriptions run <strong>{{ workers }}</strong> at a time ({{ threads }} CPU thread{{ threads|pluralize }} each); the rest wait in line, and recording is never limited. Raise <code>WHISPER_WORKERS</code> only if the machine has spare cores and memory (each worker loads its own copy of the model). To measure, run <code>python manage.py benchmark_transcription --file clip.m4a --parallel 2</code>.</p>
+    <p style="color:var(--text-muted);">Set <code>WHISPER_MODEL</code> in your environment to change accuracy and speed: <code>base</code> (fast, rougher), <code>small</code> (default), <code>medium</code> or <code>large-v3</code> (most accurate, much slower on a CPU). A one-hour interview takes roughly its own length or more with <code>small</code> on a laptop CPU, and runs in the background.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#9888;</span> Before you record</div>
+    <p>Whether you may record a conversation depends on where you and the other person are. Many places allow it with just your own consent; others require everyone's. Some employers' interview terms forbid recording regardless. The record page asks you to confirm you're allowed to, and keeps an optional note (for example “recruiter agreed by email”) with the recording. That decision is yours to make.</p>
+  </div>
+</div>
+{% endblock %}

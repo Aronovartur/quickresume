@@ -1,0 +1,3 @@
+{% extends "resume/base.html" %}
+{% block page_title %}Cover-letter generation conflict{% endblock %}
+{% block content %}<div class="card"><p>The documents changed while generation was running. The newer draft was preserved. Copy this generated result before leaving this page if you want to use it.</p><textarea aria-label="Generated cover letter" class="form-control" rows="24" readonly>{{ generated_content }}</textarea><a href="{% url 'cover_letter_editor' resume.pk %}">Open current cover-letter editor</a></div>{% endblock %}

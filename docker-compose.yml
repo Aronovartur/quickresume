@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-quickresume}
+      POSTGRES_USER: ${PGUSER:-quickresume}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+      # postgres:*-alpine's initdb silently falls back to SQL_ASCII on this
+      # image's default locale unless told otherwise — SQL_ASCII then rejects
+      # any write containing a Unicode escape it can't map (breaks on stray
+      # non-ASCII characters from scraped web content, LLM output, etc.).
+      # Only takes effect on a fresh volume/initdb, not an existing one.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web: &web_service
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: &web_environment
+      DEBUG: "False"
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${PGDATABASE:-quickresume}
+      PGUSER: ${PGUSER:-quickresume}
+      RUN_MIGRATIONS: "1"
+      LOCAL_MODE: ${LOCAL_MODE:-False}
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker-watchdog:
+    <<: *web_service
+    command: ["python", "manage.py", "recover_workers", "--watch"]
+    environment:
+      <<: *web_environment
+      RUN_MIGRATIONS: "0"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:80:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_data:/static:ro
+    depends_on:
+      - web
+
+volumes:
+  postgres_data:
+  media_data:
+  static_data:

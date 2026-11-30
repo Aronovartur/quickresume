@@ -1,0 +1,11 @@
+/* Vivid: accent name and headers, mono contact line, accent bullets. */
+.rr-name { color: var(--accent); font-weight: 800; }
+.rr-contact { font-family: var(--mono-font); font-size: var(--fs-xs); color: #1f2937; }
+.rr-h2 { color: var(--accent); border-bottom: none; letter-spacing: 0.06em; padding-bottom: 0; }
+.rr-co { font-weight: 700; }
+.rr-ti { font-weight: 400; color: #4b5563; letter-spacing: 0.02em; }
+.rr-role-meta { font-family: var(--mono-font); font-size: var(--fs-xs); font-weight: 700; }
+.rr-bullets { list-style: none; padding-left: 12pt; }
+.rr-bullets li { position: relative; }
+.rr-bullets li::before { content: "\2022"; position: absolute; left: -11pt; color: var(--accent); font-weight: 700; }
+.rr-tools-label { color: var(--accent); }

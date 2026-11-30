@@ -1,0 +1,83 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Share {{ resume.name }} — QuickResume{% endblock %}
+{% block page_title %}Share: {{ resume.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'master_resume_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+{% if local_only %}
+<div class="card" style="border-color:var(--warning, #f6a623);max-width:900px;">
+  These links point at <strong>{{ request.get_host }}</strong>, which other devices can't reach. Set
+  <code>PUBLIC_BASE_URL</code> (e.g. <code>https://resume.example.com</code>) so links and QR codes work for others.
+</div>
+{% endif %}
+
+<div class="card" style="max-width:900px;">
+  <div class="card-title"><span class="title-icon">&#128279;</span> New link</div>
+  <p style="color:var(--text-muted);font-size:13px;">
+    Anyone with the link can read this resume — no login — until it expires or you revoke it.
+    The link always shows the resume's current text.
+  </p>
+  <form method="post" action="{% url 'master_resume_share_create' resume.pk %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <div class="form-group" style="margin:0;">
+      <label class="form-label" for="hours">Valid for</label>
+      <select name="hours" id="hours" class="form-control">
+        {% for value, label, h in presets %}<option value="{{ value }}"{% if value == '24' %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label class="form-label" for="custom_hours">…or custom hours</label>
+      <input type="number" name="custom_hours" id="custom_hours" min="1" max="{{ max_hours }}" class="form-control" placeholder="e.g. 48" style="width:120px;">
+    </div>
+    <button type="submit" class="btn btn-primary">Create link</button>
+  </form>
+</div>
+
+{% for row in rows %}
+<div class="card" style="max-width:900px;">
+  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+    <div style="background:#fff;padding:8px;border-radius:8px;width:180px;height:180px;flex:none;">{{ row.qr|safe }}</div>
+    <div style="flex:1;min-width:260px;">
+      <div class="form-label">Link</div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" readonly class="form-control share-url" value="{{ row.url }}" onclick="this.select()">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyShare(this)">Copy</button>
+      </div>
+      <p style="color:var(--text-muted);font-size:13px;margin:10px 0;">
+        Expires {{ row.share.expires_at|date:"M j, Y H:i" }} ({{ row.share.expires_at|timeuntil }} left) ·
+        {{ row.share.view_count }} view{{ row.share.view_count|pluralize }}{% if row.share.last_viewed_at %}, last {{ row.share.last_viewed_at|date:"M j H:i" }}{% endif %}
+      </p>
+      <form method="post" action="{% url 'master_resume_share_revoke' resume.pk row.share.pk %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Revoke this link? It stops working immediately.')">Revoke</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="card" style="max-width:900px;color:var(--text-muted);">No active links yet.</div>
+{% endfor %}
+
+{% if inactive %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title">Expired / revoked</div>
+  <ul style="margin:0;padding-left:18px;color:var(--text-muted);font-size:13px;">
+    {% for s in inactive %}<li>Created {{ s.created_at|date:"M j, Y H:i" }} — {{ s.status }}, {{ s.view_count }} view{{ s.view_count|pluralize }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<script>
+function copyShare(btn) {
+  var input = btn.parentNode.querySelector('.share-url');
+  input.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject())
+    .catch(function () { document.execCommand('copy'); })
+    .then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); });
+}
+</script>
+{% endblock %}

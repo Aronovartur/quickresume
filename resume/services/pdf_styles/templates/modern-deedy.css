@@ -1,0 +1,8 @@
+/* Modern Deedy: dense, centered header, light grey uppercase headings, no rule. */
+body { line-height: calc(var(--lh) * 0.92); }
+.rr-name { text-align: center; font-weight: 400; margin-bottom: 3pt; }
+.rr-contact { text-align: center; font-size: var(--fs-xs); color: #4b5563; }
+.rr-h2 { font-size: calc(var(--fs-h2) * 1.15); font-weight: 400; letter-spacing: 0.01em; color: #9a9fa6; border-bottom: none; padding-bottom: 0; }
+.rr-co { font-weight: 700; text-transform: uppercase; }
+.rr-ti { font-weight: 700; }
+.rr-role-meta { font-size: var(--fs-sm); color: #4b5563; }

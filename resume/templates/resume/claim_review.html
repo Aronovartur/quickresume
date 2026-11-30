@@ -1,0 +1,40 @@
+{% extends "resume/base.html" %}
+{% block title %}Claim Review — QuickResume{% endblock %}
+{% block page_title %}Claim Review · Revision {{ revision.number }}{% endblock %}
+{% block topbar_actions %}<a class="btn btn-secondary" href="{% url 'evidence_library' %}">Evidence library</a><a class="btn btn-secondary" href="{% url 'tailored_resume_detail' resume.pk %}">Back to resume</a>{% endblock %}
+{% block content %}
+{% if approval and not historical %}<div class="card"><p>Download PDF, editable DOCX, plain-text form copy and a manifest from this approved revision. This download contains the resume only. To include a reviewed cover letter, use the <a href="{% url 'cover_letter_editor' resume.pk %}">cover-letter editor and application packet export</a>. Downloading does not record a submission.</p><form method="post" action="{% url 'export_resume_packet' resume.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ revision.number }}"><button class="btn btn-primary">Export approved resume packet</button></form></div>{% endif %}
+<div class="card">
+<form method="get"><label for="revision">Saved revision</label><select id="revision" name="revision">{% for saved in revisions %}<option value="{{ saved.number }}" {% if saved.number == revision.number %}selected{% endif %}>Revision {{ saved.number }}</option>{% endfor %}</select><button class="btn btn-secondary">View</button></form>
+{% if historical %}<p>Historical revision, shown for reference. <a href="{% url 'claim_review' resume.pk %}">Review current revision</a>.</p>{% endif %}
+<p>Each nonempty draft line except section headings needs a human review. Check the whole statement, including employer, dates, credentials and metrics. Hints are simple text checks and can miss issues; linking evidence does not prove the claim.</p>
+<p>Choose supporting evidence and explain its relevance, or explicitly attest to the claim yourself. Unknown facts should be corrected in the <a href="{% url 'tailored_resume_edit' resume.pk %}">draft editor</a>. No numbers are invented and no model calls are made.</p>
+{% if approval %}<p><strong>Human review approved {{ approval.approved_at }}</strong>. This record is frozen for revision {{ revision.number }}. Evidence corrections do not alter these snapshots; edit the draft to review a new revision. This is not independent factual verification.</p>{% else %}<p>{{ unreviewed }} claims unreviewed. Approval applies only to this revision; exports remain available during review.</p>{% endif %}
+</div>
+{% if resume.generation_inputs.candidate_evidence %}
+<div class="card"><h3>Evidence supplied for the original generation</h3>
+<p>These snapshots show what the model received, not which claims it used them for. Review each claim explicitly below. Later edits may differ.</p>
+{% for item in resume.generation_inputs.candidate_evidence %}<details><summary>{{ item.title }} · Evidence #{{ item.id }}</summary><p style="white-space:pre-wrap">{{ item.statement }}</p>{% if item.source.quote %}<blockquote style="white-space:pre-wrap">{{ item.source.quote }}</blockquote>{% else %}<p>Self-attested statement.</p>{% endif %}</details>{% endfor %}
+</div>{% endif %}
+{% for row in rows %}
+<div class="card">
+<p><strong>Line {{ row.number }}</strong></p><blockquote style="white-space:pre-wrap">{{ row.text }}</blockquote>
+{% for hint in row.hints %}<p class="form-help">{{ hint }}</p>{% endfor %}
+{% if row.outdated %}<p class="alert alert-warning">Linked evidence has been corrected. This review preserves the earlier facts. Recheck this claim before using the draft; edit an approved draft to create a new revision.</p>{% endif %}
+{% if row.review %}
+<p><strong>{% if row.review.evidence_snapshot.kind == 'library' %}Evidence linked: {{ row.review.evidence_snapshot.title }}{% else %}Self-attested — no source evidence linked{% endif %}</strong></p>
+{% if row.review.evidence_snapshot.statement %}<blockquote>{{ row.review.evidence_snapshot.statement }}</blockquote>{% if row.review.evidence_snapshot.source.kind == 'self_attested' %}<p>Library statement is self-attested.</p>{% endif %}{% endif %}
+{% if row.review.evidence_snapshot.source.quote %}<blockquote>Source excerpt: {{ row.review.evidence_snapshot.source.quote }}</blockquote>{% endif %}
+<p>{{ row.review.rationale }}</p>
+{% else %}<p><strong>Unverified · awaiting review</strong></p>{% endif %}
+{% if not approval and not historical %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="action" value="review"><input type="hidden" name="version" value="{{ revision.number }}"><input type="hidden" name="line_number" value="{{ row.number }}">
+<label for="evidence-{{ row.number }}">Supporting evidence</label><select class="form-control" id="evidence-{{ row.number }}" name="evidence_id"><option value="">I attest to this claim without linked evidence</option>{% for item in evidence %}<option value="{{ item.pk }}" {% if row.review.evidence_snapshot.id == item.pk %}selected{% endif %}>{{ item.title }}</option>{% endfor %}</select>
+<label for="reason-{{ row.number }}">Why is the entire claim accurate? Address any flagged details.</label><textarea class="form-control" id="reason-{{ row.number }}" name="rationale" required rows="2">{{ row.review.rationale }}</textarea>
+<button class="btn btn-secondary">Save human review</button>
+</form>{% endif %}
+</div>
+{% empty %}<p>No reviewable text. Add resume content first.</p>{% endfor %}
+{% if not approval and not historical %}<form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ revision.number }}"><button class="btn btn-primary" name="action" value="approve" {% if unreviewed or not rows %}disabled{% endif %}>Approve this revision's claim review</button></form>{% endif %}
+{% endblock %}

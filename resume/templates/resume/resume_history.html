@@ -1,0 +1,41 @@
+{% extends "resume/base.html" %}
+{% block title %}Resume history — QuickResume{% endblock %}
+{% block page_title %}Resume revisions{% endblock %}
+{% block topbar_actions %}<a class="btn btn-secondary btn-sm" href="{% url 'tailored_resume_detail' resume.pk %}">Back to resume</a>{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ resume.application.job_description }}</h2>
+  <p>Current revision: {{ resume.revision_number }}. Restoring earlier text creates a new revision; submitted copies stay unchanged.</p>
+  {% for revision in revisions %}
+  <div style="margin-bottom:16px;">
+    <a href="?version={{ revision.number }}">Revision {{ revision.number }}</a> · {{ revision.origin }} · {{ revision.created_at|date:"M j, Y g:i A" }}
+    {% for artifact in revision.artifacts.all %}
+    <div style="margin:8px 0;">
+      <a class="btn btn-secondary btn-sm" href="{% url 'resume_artifact_download' artifact.pk %}">Download PDF · {{ artifact.created_at|date:"M j, Y g:i A" }}</a>
+      {% if not artifact.verified %}<span>Legacy file — text correspondence unverified</span>{% endif %}
+      {% if artifact.qa.qa_status %}<div>Text QA: {{ artifact.qa.qa_status }} — {{ artifact.qa.qa_notes }}</div>{% endif %}
+      {% for report in artifact.ats_reports.all %}<div>PDF parse check: {{ report.score }}/100 · {{ report.created_at|date:"M j, Y g:i A" }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<div class="card">
+  <h3>Revision {{ selected.number }}</h3>
+  {% if selected.number != resume.revision_number %}
+  <form method="post" action="{% url 'resume_restore' resume.pk selected.number %}">
+    {% csrf_token %}<input type="hidden" name="expected_version" value="{{ resume.revision_number }}">
+    <button type="submit" class="btn btn-primary btn-sm">Restore this text as a new revision</button>
+  </form>
+  {% endif %}
+  <pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ selected.content }}</pre>
+  <details><summary>Compare with current revision</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ diff|default:"No text differences." }}</pre></details>
+</div>
+<div class="card">
+  <h3>Original generation inputs</h3>
+  {% if generation_inputs %}
+  <p>Captured when the original draft was generated. Manual revisions may differ from that output.</p>
+  <details><summary>Source resume, job description, messages and model settings</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ generation_inputs }}</pre></details>
+  {% else %}<p>Generation inputs were not captured for this legacy draft. Its original source material cannot be reconstructed reliably.</p>{% endif %}
+</div>
+{% endblock %}

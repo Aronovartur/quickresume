@@ -1,0 +1,45 @@
+@page {
+  size: Letter;
+  margin: 1in 1.15in;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  color: #1f2430;
+  margin: 0;
+}
+
+.cl-date {
+  color: #4b5364;
+  margin-bottom: 18pt;
+}
+
+.cl-recipient {
+  margin-bottom: 3pt;
+}
+
+.cl-subject {
+  font-weight: 700;
+  color: #10131a;
+  margin: 14pt 0 16pt 0;
+}
+
+.cl-salutation {
+  margin-bottom: 12pt;
+}
+
+.cl-p {
+  margin: 0 0 11pt 0;
+  text-align: left;
+}
+
+.cl-closing {
+  margin: 8pt 0 4pt 0;
+}
+
+strong { font-weight: 700; color: #10131a; }
+em { font-style: italic; }

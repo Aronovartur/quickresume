@@ -1,0 +1,51 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Resume Alignment — QuickResume{% endblock %}
+{% block page_title %}Resume Alignment{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'analysis_run_new' %}" class="btn btn-primary btn-sm">+ New Analysis</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">Analysis Runs</div>
+  {% if runs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Job Description</th><th>Master Resume</th><th>Status</th><th>Created</th></tr>
+      </thead>
+      <tbody>
+        {% for run in runs %}
+        <tr>
+          <td><a href="{% url 'analysis_run_detail' run.pk %}">{{ run.job_description }}</a></td>
+          <td>{{ run.master_resume.name }}</td>
+          <td>
+            {% if run.status == 'completed' %}
+            <span class="badge badge-green">Completed</span>
+            {% elif run.status == 'failed' %}
+            <span class="badge badge-red">Failed</span>
+            {% elif run.status == 'generating' %}
+            <span class="badge badge-blue">Generating</span>
+            {% else %}
+            <span class="badge badge-yellow">Queued</span>
+            {% endif %}
+          </td>
+          <td>{{ run.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128269;</div>
+    <h3>No analysis runs yet</h3>
+    <p>Compare a job description against a master resume to find bullets worth adding or rewording to fit.</p>
+    <br>
+    <a href="{% url 'analysis_run_new' %}" class="btn btn-primary">&#43; New Analysis</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

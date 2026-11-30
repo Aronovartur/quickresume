@@ -1,0 +1,6 @@
+{% if recording.status == 'ready' %}<span class="badge badge-green">Ready</span>
+{% elif recording.status == 'failed' %}<span class="badge badge-red">Failed</span>
+{% elif recording.status == 'transcribing' %}<span class="badge badge-blue">Transcribing {{ recording.progress }}%</span>
+{% elif recording.status == 'queued' %}<span class="badge badge-yellow">Queued</span>
+{% elif recording.is_stale %}<span class="badge badge-red">Interrupted</span>
+{% else %}<span class="badge badge-purple">Recording</span>{% endif %}

@@ -1,0 +1,43 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Discover Companies via AI — QuickResume{% endblock %}
+{% block page_title %}Discover Companies via AI{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_discovery_list' %}" class="btn btn-secondary btn-sm">History</a>
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:700px;">
+  <div class="card-title"><span class="title-icon">&#128269;</span> Discover Companies via AI</div>
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    Describe the kinds of companies you want to find. An AI turns that into a handful of search
+    queries, runs them, and asks DeepSeek to identify genuine companies from the results — matches
+    are added as pending Company rows, ready for the normal enrichment pipeline. This runs in the
+    background and can take a few minutes.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="form-group" style="margin-bottom:14px;">
+      <label class="form-label" for="{{ form.prompt.id_for_label }}">{{ form.prompt.label }}</label>
+      {{ form.prompt }}
+      {% if form.prompt.errors %}<ul class="errorlist">{% for e in form.prompt.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.prompt.help_text }}</div>
+    </div>
+
+    <div class="form-group" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+      {{ form.use_perplexity }}
+      <label class="form-label" for="{{ form.use_perplexity.id_for_label }}" style="margin:0;">{{ form.use_perplexity.label }}</label>
+    </div>
+    <div class="form-help" style="margin-top:-8px;margin-bottom:14px;">{{ form.use_perplexity.help_text }}</div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="submit" class="btn btn-primary btn-lg">&#128269; Start Discovery</button>
+      <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

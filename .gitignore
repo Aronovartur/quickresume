@@ -6,6 +6,7 @@ env/
 # Database
 db.sqlite3
 db.sqlite3-journal
+backup.json
 
 # Media and Uploads (keep directories but ignore files)
 media/resumes/*
@@ -23,6 +24,16 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
+# Coverage
+.coverage
+htmlcov/
+
+# collectstatic output
+/staticfiles/
+
+# Cron/timer job output (e.g. sync_gmail run from crontab)
+*.log
+
 # IDE and OS
 .idea/
 .vscode/
@@ -32,3 +43,17 @@ __pycache__/
 
 # AI
 .claude/
+
+# Surveillance discovery dumps
+surveillance_discovery_results*.jsonl
+surveillance_companies_import*.csv
+
+# Local-only nested project clones — not part of this repo
+plugins/
+
+# Gmail OAuth token manager — secrets and logs stay local
+gmail_token_manager/secrets/
+gmail_token_manager/logs/
+
+# Packaged browser extensions (build artifacts)
+*.xpi

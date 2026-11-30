@@ -1,0 +1,55 @@
+{% extends "resume/base.html" %}
+{% block title %}New-method run — QuickResume{% endblock %}
+{% block page_title %}{{ run.job_description.title }} — new method{% endblock %}
+{% block extra_head %}{% if run.is_active %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;"><span>Status: {{ run.get_status_display }}</span>
+    <span style="font-size:12px;color:var(--text-muted);">{{ run.model_id }} · ${{ run.cost_usd }}</span></div>
+  {% if run.is_active %}<p class="form-help">This page refreshes until the stage finishes.</p>{% endif %}
+  {% if run.error %}<div class="alert alert-error">{{ run.error }}</div>{% endif %}
+  {% if run.tailored_resume %}<p><a class="btn btn-primary" href="{% url 'tailored_resume_detail' run.tailored_resume.pk %}">Open the resume</a></p>{% endif %}
+  {% if mix %}<p><strong>Role-family mix:</strong> {% for fam, share in mix %}{{ fam }} {% widthratio share 1 100 %}%{% if not forloop.last %} · {% endif %}{% endfor %}
+    {% if run.analysis.close %}<span class="badge badge-yellow">close</span>{% endif %}</p>{% endif %}
+</div>
+
+{% if run.status == 'needs_approval' %}
+<div class="card">
+  <div class="card-title">Approve new phrasings</div>
+  <p class="form-help">Each draft was written from the accomplishment's facts only, for the role family, and checked against its metric.
+    Approved phrasings are saved to your fact base under that family and reused. Rejected ones use the default phrasing.</p>
+  <form method="post" action="{% url 'factbase:run_decide' run.pk %}">{% csrf_token %}
+    {% for d in drafts %}{% if d.status == 'pending' %}
+    <div style="border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:12px;">
+      <div style="font-size:12px;color:var(--text-muted);">{{ d.accomplishment.code }} · {{ d.accomplishment.job.heading }} · for {{ d.get_family_display }}</div>
+      <p style="margin:6px 0;"><strong>Fact:</strong> {{ d.accomplishment.fact }}{% if d.accomplishment.metric %} <em>(metric: {{ d.accomplishment.metric }})</em>{% endif %}</p>
+      <textarea name="text_{{ d.pk }}" class="form-control" rows="2">{{ d.text }}</textarea>
+      {% for p in d.problems %}<div class="alert alert-warning" style="margin-top:6px;">{{ p }}</div>{% endfor %}
+      <label><input type="radio" name="action_{{ d.pk }}" value="approve" {% if not d.problems %}checked{% endif %}> Approve</label>
+      <label style="margin-left:12px;"><input type="radio" name="action_{{ d.pk }}" value="reject" {% if d.problems %}checked{% endif %}> Reject (use default)</label>
+    </div>
+    {% endif %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Save decisions and continue</button>
+  </form>
+</div>
+{% endif %}
+
+{% if selection %}
+<div class="card">
+  <div class="card-title">Selected accomplishments</div>
+  {% for job in selection %}
+    <h4 style="margin:10px 0 4px;">{{ job.heading }}</h4>
+    <ul style="padding-left:20px;">{% for item in job.items %}
+      <li>{{ item.text }} <span style="font-size:11px;color:var(--text-muted);">{{ item.code }} · {% if item.score > 0 %}+{% endif %}{{ item.score }} · {{ item.family|default:"default phrasing" }} · {{ item.reason }}</span></li>
+    {% endfor %}</ul>
+  {% endfor %}
+  {% if dropped %}
+  <details><summary>Left out ({{ dropped|length }})</summary>
+    <ul style="padding-left:20px;">{% for d in dropped %}<li>{% if d.acc %}{{ d.acc.code }}: {{ d.acc.fact|truncatechars:90 }}{% else %}A{{ d.id }}{% endif %} — {{ d.reason }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% if run.status != 'done' and run.status != 'needs_approval' %}<p class="form-help">The final selection is recomputed after approval and page fit.</p>{% endif %}
+</div>
+{% endif %}
+{% if run.notes %}<div class="card"><div class="card-title">Notes</div><pre style="white-space:pre-wrap;font-size:12px;">{{ run.notes }}</pre></div>{% endif %}
+{% endblock %}

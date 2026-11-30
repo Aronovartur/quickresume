@@ -4,6 +4,8 @@
 {% block page_title %}Edit Tailored Resume{% endblock %}
 
 {% block topbar_actions %}
+  <a href="{% url 'resume_designer' resume.pk %}" class="btn btn-primary btn-sm">Template &amp; form editor</a>
+  <a href="{% url 'tailoring_editor' resume.pk %}" class="btn btn-secondary btn-sm">Section editor</a>
   <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">&larr; Back to Resume</a>
 {% endblock %}
 
@@ -11,11 +13,14 @@
 <div class="card" style="max-width:900px;">
   <div class="card-title">
     <span class="title-icon">&#9998;</span>
-    Edit: {{ resume.job_description.title }}{% if resume.job_description.company %} at {{ resume.job_description.company }}{% endif %}
+    Edit: {{ resume.application.job_description.title }}{% if resume.application.job_description.company %} at {{ resume.application.job_description.company }}{% endif %}
   </div>
 
   <form method="post">
     {% csrf_token %}
+    {{ form.expected_version }}
+    {{ form.expected_version.errors }}
+    {{ form.non_field_errors }}
 
     <div class="form-group">
       <label class="form-label" for="{{ form.content.id_for_label }}">Resume Content</label>

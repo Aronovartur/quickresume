@@ -1,0 +1,53 @@
+{% extends "resume/base.html" %}
+{% block title %}Review import — QuickResume{% endblock %}
+{% block page_title %}Review import: {{ imp.master_name }}{% endblock %}
+{% block content %}
+{% if imp.status != 'pending' %}
+<div class="alert alert-info">This import was {{ imp.get_status_display|lower }}{% if imp.applied_at %} on {{ imp.applied_at|date:"M j, Y g:i a" }}{% endif %}.
+  {% if imp.summary %}Created {{ imp.summary.jobs }} role(s), {{ imp.summary.accomplishments }} accomplishment(s),
+  {{ imp.summary.variants }} variant(s), {{ imp.summary.items }} item(s); {{ imp.summary.duplicates }} duplicate(s) skipped.{% endif %}</div>
+{% endif %}
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;">
+  <div class="card">
+    <div class="card-title">Proposed structure ({{ imp.get_mode_display|lower }})</div>
+    <p class="form-help">Converted from your master. Fix anything that was read wrong: <code>## Section</code>,
+      <code>### Company | Title</code>, <code>@@ Location | Dates</code>, <code>%% tools</code>, <code>- bullet</code>.
+      One bullet is one accomplishment. Delete lines you don't want imported.</p>
+    <form method="post">{% csrf_token %}
+      <textarea name="proposal" class="form-control" rows="32" style="font-family:monospace;font-size:12px;" {% if imp.status != 'pending' %}readonly{% endif %}>{{ imp.proposal }}</textarea>
+      <div class="form-group" style="margin-top:12px;">
+        <label class="form-label">This master was written for</label>
+        <select name="family" class="form-control" {% if imp.status != 'pending' %}disabled{% endif %}>
+          <option value="">No specific family (general)</option>
+          {% for key, label in families %}<option value="{{ key }}" {% if imp.family == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <div class="form-help">When merging, phrasings that differ from an existing accomplishment are saved as this family's variant.</div>
+      </div>
+      {% if imp.status == 'pending' %}
+      <button class="btn btn-secondary" name="action" value="preview" type="submit">Update preview</button>
+      <button class="btn btn-primary" name="action" value="apply" type="submit">Apply import</button>
+      <button class="btn btn-danger" name="action" value="discard" type="submit">Discard</button>
+      {% endif %}
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-title">What will be created</div>
+    {% for w in preview.warnings %}<div class="alert alert-warning">{{ w }}</div>{% endfor %}
+    {% if preview.header %}<p><strong>Header:</strong> {{ preview.header|join:" · " }}</p>{% endif %}
+    {% for job in preview.jobs %}
+      <h4 style="margin:14px 0 4px;">{{ job.heading }} <span style="color:var(--text-muted);font-weight:normal;font-size:12px;">{{ job.meta }}</span></h4>
+      {% if job.tools %}<div class="form-help">Tools used: {{ job.tools }}</div>{% endif %}
+      <ol style="padding-left:20px;">
+        {% for a in job.accomplishments %}
+          <li style="margin-bottom:4px;">{{ a.text }}
+            <div style="font-size:11px;color:var(--text-muted);">{% if a.metric %}metric: {{ a.metric }} · {% endif %}tags: {{ a.tags|join:", "|default:"none" }}</div></li>
+        {% endfor %}
+      </ol>
+    {% endfor %}
+    {% if preview.items %}
+      <h4 style="margin:14px 0 4px;">Other items</h4>
+      <ul style="padding-left:20px;">{% for item in preview.items %}<li><em>{{ item.section }}</em>: {{ item.label|truncatechars:90 }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

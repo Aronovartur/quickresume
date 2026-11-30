@@ -164,6 +164,20 @@
 
     <hr class="divider" />
 
+    <div class="field">
+      <label>QuickResume URL</label>
+      <input type="text" id="quickresumeUrl" placeholder="http://localhost:8000" />
+      <span class="hint">Base URL of your QuickResume server (no trailing slash).</span>
+    </div>
+
+    <div class="field">
+      <label>QuickResume API Key (optional)</label>
+      <input type="password" id="quickresumeApiKey" placeholder="only needed for a multi-user/remote server" autocomplete="off" />
+      <span class="hint">Leave blank for a single-user local server (LOCAL_MODE). Otherwise copy your personal push token from the QuickResume Settings page.</span>
+    </div>
+
+    <hr class="divider" />
+
     <button class="pick-btn" id="pickBtn">
       <span>🎯</span>
       <span>Pick Element on Page</span>

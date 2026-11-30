@@ -1,0 +1,53 @@
+QuickResume
+-----------
+
+This project includes ideas and adapted code from the following open-source
+projects.
+
+Resume Matcher
+  https://github.com/srbhr/Resume-Matcher
+  Copyright Resume Matcher contributors
+  Licensed under the Apache License, Version 2.0
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Adapted into QuickResume (re-implemented in Python/Django, with changes):
+    resume/services/fidelity.py       - from validate_master_alignment() and
+                                        verify_diff_result()
+    resume/services/prompt_safety.py  - from _sanitize_user_input()
+    resume/services/ai_phrases.py     - from remove_ai_phrases() and the AI
+                                        phrase lists (smaller, meaning-preserving
+                                        subset)
+    resume/services/page_fit.py       - from trim_order() and fit_to_one_page()
+    resume/services/keyword_gaps.py   - from analyze_keyword_gaps()
+    resume/services/interview_prep.py - from INTERVIEW_PREP_PROMPT
+    resume/services/resume_templates.py,
+    resume/services/pdf_styles/templates/*.css
+                                      - the swiss-single, modern, latex, clean,
+                                        vivid-single and modern-deedy template
+                                        designs and the formatting controls
+                                        (page size, margins, spacing, fonts,
+                                        accent, compact mode), from the
+                                        frontend's template-settings and
+                                        resume/styles
+    resume/design_views.py,
+    resume/templates/resume/resume_designer.html
+                                      - the post-generation form editor with
+                                        live preview, modelled on the resume
+                                        builder (structured section/entry
+                                        forms plus a formatting panel)
+
+Third-party dependencies
+------------------------
+
+QuickResume is licensed under the Apache License, Version 2.0 (see LICENSE).
+Dependencies are installed from PyPI and are not modified or redistributed in
+this repository. Notes on the ones with less common terms:
+
+  pyphen (via WeasyPrint)
+    Tri-licensed GPL-2.0+ / LGPL-2.1+ / MPL-1.1. Used here under the MPL.
+
+  psycopg, psycopg-binary
+    LGPL-3.0. Used unmodified as installed packages.
+
+  certifi, tqdm
+    MPL-2.0. Used unmodified.

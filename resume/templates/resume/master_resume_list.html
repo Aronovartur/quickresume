@@ -5,11 +5,18 @@
 {% block page_title %}Master Resumes{% endblock %}
 
 {% block topbar_actions %}
-  <a href="{% url 'master_resume_import' %}" class="btn btn-secondary btn-sm">&#8593; Import .docx</a>
+  <a href="{% url 'master_resume_import' %}" class="btn btn-secondary btn-sm">&#8593; Import files</a>
   <a href="{% url 'master_resume_create' %}" class="btn btn-primary btn-sm">&#43; Create New</a>
 {% endblock %}
 
 {% block content %}
+{% load factbase_tags %}{% if request.user|uses_new_method %}
+<div class="alert alert-info" style="margin-bottom:16px;">
+  You are using the <strong>new generation method</strong>. It writes resumes from your
+  <a href="{% url 'factbase:home' %}">fact base</a>, not from these masters. Import a master into the fact base
+  to use it there; the import only reads it, so the masters below stay as they are.
+</div>
+{% endif %}
 
 <!-- Role filter pills -->
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;align-items:center;">
@@ -58,10 +65,11 @@
 
   {% if resumes %}
   <div class="table-wrap">
-    <table>
+    <table class="table-stack">
       <thead>
         <tr>
           <th>Name</th>
+          <th title="The default is used automatically for fit analysis when a new job description is added.">Default</th>
           <th>Role</th>
           <th>Status</th>
           <th>Characters</th>
@@ -74,6 +82,15 @@
         <tr>
           <td>
             <strong>{{ resume.name }}</strong>
+          </td>
+          <td>
+            <form method="post" action="{% url 'master_resume_set_default' resume.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm {% if resume.is_default %}btn-primary{% else %}btn-secondary{% endif %}"
+                title="{% if resume.is_default %}Default for fit analysis — click to unset{% else %}Set as default for fit analysis{% endif %}">
+                {% if resume.is_default %}&#9733; Default{% else %}&#9734; Set default{% endif %}
+              </button>
+            </form>
           </td>
           <td>
             {% if resume.target_role %}
@@ -100,6 +117,7 @@
                 {% csrf_token %}
                 <button type="submit" class="btn btn-secondary btn-sm" title="Duplicate for a new role variant">&#128203; Dupe</button>
               </form>
+              <a href="{% url 'master_resume_shares' resume.pk %}" class="btn btn-secondary btn-sm" title="Create a public link / QR code">&#128279; Share</a>
               <a href="{% url 'generate_resume' %}?mr={{ resume.pk }}" class="btn btn-primary btn-sm">&#10024; Use</a>
               <form method="post" action="{% url 'master_resume_delete' resume.pk %}" style="display:inline;">
                 {% csrf_token %}

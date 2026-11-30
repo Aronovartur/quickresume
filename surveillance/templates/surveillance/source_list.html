@@ -1,0 +1,66 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Surveillance — QuickResume{% endblock %}
+{% block page_title %}Surveillance{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_source_create' %}" class="btn btn-primary btn-sm">&#43; Add Source</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128269;</span> Job Sources</div>
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    Websites monitored for new job ads. Sourced ads will show up here once scraping is wired up.
+  </p>
+  {% if sources %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>URL</th>
+          <th>Status</th>
+          <th>Added</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in sources %}
+        <tr>
+          <td><strong>{{ source.name }}</strong></td>
+          <td>
+            <a href="{{ source.base_url }}" target="_blank" rel="noopener">{{ source.base_url }}</a>
+          </td>
+          <td>
+            {% if source.is_active %}
+              <span class="badge badge-green">Active</span>
+            {% else %}
+              <span class="badge badge-gray">Paused</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ source.created_at|date:"M j, Y" }}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{% url 'surveillance_source_edit' source.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+            <form method="post" action="{% url 'surveillance_source_delete' source.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete &quot;{{ source.name }}&quot;? This cannot be undone.')">&#10005; Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128269;</div>
+    <h3>No job sources yet</h3>
+    <p>Add a website to start sourcing new job ads from it.</p>
+    <br>
+    <a href="{% url 'surveillance_source_create' %}" class="btn btn-primary">&#43; Add Source</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

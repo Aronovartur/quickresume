@@ -1,0 +1,40 @@
+{% extends "resume/base.html" %}
+{% block title %}Cover-letter review — QuickResume{% endblock %}
+{% block page_title %}Cover-letter editor and review{% endblock %}
+{% block topbar_actions %}<a class="btn btn-secondary" href="{% url 'tailored_resume_detail' resume.pk %}">Back to resume</a>{% endblock %}
+{% block content %}
+<div class="card">
+  <p>{{ resume.application.job_description }} · Resume revision {{ resume.revision_number }}{% if letter %} · Cover-letter revision {{ letter.revision_number }}{% endif %}</p>
+  {% if approval and not approval_issue %}<p>Human consistency review approved {{ approval.approved_at }}. This is a manual attestation, not independent factual verification.</p>
+  {% elif approval_issue %}<p role="alert">The earlier review needs attention: {{ approval_issue }}</p>
+  {% else %}<p>This document pair has not been approved. Check contact details, employers, dates, credentials and numerical claims against the resume and your evidence.</p>{% endif %}
+  <p>Export the approved pair as PDF, editable DOCX and plain text, with a manifest identifying both revisions. Packet cover letters use your saved text, including any date, address or subject you enter. Downloading does not record a submission.</p>
+  {% if approval and not approval_issue and not historical %}
+  <form method="post" action="{% url 'export_application_packet' resume.pk %}">{% csrf_token %}
+    <input type="hidden" name="version" value="{{ resume.revision_number }}">
+    <input type="hidden" name="letter_id" value="{{ letter.pk }}">
+    <input type="hidden" name="letter_version" value="{{ letter.revision_number }}">
+    <button class="btn btn-success">Export approved application packet</button>
+  </form>
+  {% endif %}
+  <a href="{% url 'claim_review' resume.pk %}">Review resume claims</a> · <a href="{% url 'evidence_library' %}">Evidence library</a>
+</div>
+<div class="card">
+  <h2>Revision history</h2>
+  {% for item in revisions %}<a href="?revision={{ item.number }}">Letter {{ item.number }}</a> · {{ item.origin }}{% if item.source_resume_revision %} · based on resume {{ item.source_resume_revision.number }}{% else %} · source revision unknown{% endif %}{% if item.pdf_file %} · <a href="{% url 'cover_letter_revision_pdf' resume.pk item.number %}">Download {% if not item.pdf_verified %}unverified legacy {% endif %}PDF</a>{% endif %}<br>{% empty %}<p>No cover letter saved yet.</p>{% endfor %}
+  {% if historical %}<h3>Historical letter {{ revision.number }}</h3><pre style="white-space:pre-wrap">{{ revision.content }}</pre><p>Copy historical text into the editor below and save to restore it as a new revision.</p>{% endif %}
+  {% if prior_approvals %}<details><summary>Earlier human reviews</summary>{% for item in prior_approvals %}{% for review in item.approvals.all %}<p>Letter {{ item.number }} / resume {{ review.resume_revision.number }} · {{ review.approved_at }}<br>{{ review.rationale }}</p>{% endfor %}{% endfor %}</details>{% endif %}
+</div>
+<div class="card">
+  <h2>Current cover letter</h2>
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}{{ form.letter_id.errors }}{{ form.version.errors }}{{ form.resume_version.errors }}{{ form.action.errors }}{{ form.letter_id }}{{ form.version }}{{ form.resume_version }}
+    <label for="{{ form.content.id_for_label }}">Letter text</label>{{ form.content.errors }}{{ form.content }}
+    <button class="btn btn-primary" name="action" value="save">Save new revision</button>
+    <p>Saving preserves history and invalidates the current PDF. Review the saved text before approving it.</p>
+    <label for="{{ form.rationale.id_for_label }}">Review notes: explain the sources you checked and confirm that contact details and factual claims agree</label>{{ form.rationale.errors }}{{ form.rationale }}
+    <button class="btn btn-success" name="action" value="approve">Approve saved letter with current resume</button>
+    <button class="btn btn-secondary" name="action" value="pdf">Render saved letter PDF</button>
+  </form>
+</div>
+<div class="card"><h2>Current resume · revision {{ resume.revision_number }}</h2><pre style="white-space:pre-wrap">{{ resume.content }}</pre></div>
+{% endblock %}

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>{% block title %}QuickResume{% endblock %}</title>
   <style>
     /* ===== CSS Reset & Base ===== */
@@ -100,6 +102,18 @@
       color: var(--text-muted);
       padding: 12px 20px 6px;
     }
+    .wip-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 5px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #92400e;
+      background: #fde68a;
+      border-radius: 3px;
+      vertical-align: middle;
+    }
     .sidebar-nav a {
       display: flex;
       align-items: center;
@@ -138,6 +152,7 @@
     .main-content {
       margin-left: var(--sidebar-w);
       flex: 1;
+      min-width: 0;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -154,7 +169,10 @@
       top: 0;
       z-index: 50;
     }
+    .topbar { gap: 10px; }
     .topbar-title {
+      flex: 1;
+      min-width: 0;
       font-size: 18px;
       font-weight: 700;
       color: var(--text);
@@ -469,13 +487,197 @@
       margin: 20px 0;
     }
 
-    /* ===== Responsive ===== */
-    @media (max-width: 768px) {
-      .sidebar { transform: translateX(-100%); }
-      .main-content { margin-left: 0; }
-      .page-body { padding: 20px; }
-      .stats-grid { grid-template-columns: 1fr 1fr; }
+    /* ===== Resume preview (rendered from resume markdown) ===== */
+    .resume-render {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      color: var(--text);
+      max-height: 800px;
+      overflow-y: auto;
     }
+    .rr-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .rr-contact {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .rr-hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0 18px;
+    }
+    .rr-section { margin-bottom: 20px; }
+    .rr-section:last-child { margin-bottom: 0; }
+    .rr-h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+      padding-bottom: 6px;
+      margin: 0 0 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rr-role { margin-bottom: 16px; }
+    .rr-role:last-child { margin-bottom: 0; }
+    .rr-role-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .rr-role-meta {
+      font-size: 12px;
+      font-style: italic;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .rr-role-tools {
+      font-size: 12px;
+      color: var(--text);
+      margin: -2px 0 6px 0;
+    }
+    .rr-tools-label {
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.3px;
+    }
+    .rr-p {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+      margin: 0 0 8px;
+    }
+    .rr-bullets {
+      margin: 4px 0 0;
+      padding-left: 20px;
+    }
+    .rr-bullets li {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .rr-bullets li strong { color: var(--text); }
+
+    .resume-view-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .resume-view-tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .resume-view-tab.active {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--text-muted);
+    }
+
+    /* ===== Responsive ===== */
+    /* Hamburger + backdrop only exist on small screens. */
+    .nav-toggle { display: none; padding: 6px 10px; font-size: 18px; line-height: 1; }
+    .sidebar-backdrop { display: none; }
+
+    /* Opt-in helpers for templates:
+       .stack-mobile   grid/flex container that collapses to one column
+       .hide-mobile    hidden on phones
+       .scroll-x       horizontally scrollable wrapper (wide tables, <pre>)
+       .full-mobile    button/input that goes full width on phones */
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        transition: transform var(--transition);
+        width: min(300px, 85vw);
+        padding-bottom: env(safe-area-inset-bottom);
+        box-shadow: none;
+      }
+      body.nav-open .sidebar { transform: translateX(0); box-shadow: 4px 0 24px rgba(0,0,0,0.4); }
+      body.nav-open { overflow: hidden; }
+      .sidebar-backdrop {
+        display: block; position: fixed; inset: 0; z-index: 90;
+        background: rgba(0,0,0,0.5); opacity: 0; pointer-events: none;
+        transition: opacity var(--transition);
+      }
+      body.nav-open .sidebar-backdrop { opacity: 1; pointer-events: auto; }
+      .nav-toggle { display: inline-flex; margin-right: 10px; flex-shrink: 0; }
+      .sidebar-nav a { padding-top: 12px; padding-bottom: 12px; }  /* 44px+ touch targets */
+
+      .main-content { margin-left: 0; min-width: 0; }
+      .topbar {
+        padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+        flex-wrap: wrap; gap: 8px;
+      }
+      .topbar-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .topbar-actions { order: 3; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; }
+      .topbar-actions:empty { display: none; }
+      .topbar-actions > * { flex: 1 1 auto; justify-content: center; }
+      .page-body { padding: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+      .card { padding: 16px; margin-bottom: 14px; }
+      .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .stat-card { padding: 14px; }
+      .stat-card .stat-value { font-size: 26px; }
+
+      /* Inline two-column / sidebar grids written as style="display:grid;grid-template-columns:..." */
+      [style*="grid-template-columns"]:not([style*="auto-fit"]):not([style*="auto-fill"]),
+      .stack-mobile { grid-template-columns: 1fr !important; }
+      .stack-mobile { flex-direction: column !important; }
+
+      /* Touch-friendly controls. 16px stops mobile browsers zooming on focus. */
+      .form-control, input, select, textarea { font-size: 16px; }
+      .btn { min-height: 40px; }
+      .btn-sm { min-height: 36px; padding: 7px 12px; }
+      .full-mobile { width: 100%; justify-content: center; }
+
+      /* Wide content scrolls inside itself instead of the whole page. */
+      .table-wrap, .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      td, th { padding: 10px; }
+      pre, code { overflow-wrap: anywhere; }
+      pre { white-space: pre-wrap; max-width: 100%; overflow-x: auto; }
+      .hide-mobile { display: none !important; }
+
+      /* .table-stack: each row becomes a card; labels come from the <th> text (see script below). */
+      .table-wrap:has(.table-stack) { border: none; overflow: visible; }
+      .table-stack thead { display: none; }
+      .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+      .table-stack tr {
+        background: var(--bg-card); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 6px 12px; margin-bottom: 12px;
+      }
+      .table-stack tbody tr:hover { background: var(--bg-card); }
+      .table-stack td {
+        display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center;
+        padding: 8px 0; border-bottom: 1px solid var(--border); text-align: right;
+      }
+      .table-stack td:last-child { border-bottom: none; }
+      .table-stack td::before {
+        content: attr(data-label); color: var(--text-muted); font-size: 11px; font-weight: 700;
+        letter-spacing: 0.7px; text-transform: uppercase; text-align: left; flex: none;
+      }
+      .table-stack td[data-label=""]::before, .table-stack td:not([data-label])::before { content: none; }
+      .table-stack td:first-child { text-align: left; justify-content: flex-start; font-size: 15px; }
+      .table-stack td[data-label="Actions"] { justify-content: flex-start; }
+      .resume-render { padding: 16px; max-height: none; }
+      img, svg, video { max-width: 100%; height: auto; }
+    }
+    @media (max-width: 420px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .topbar-actions .btn { padding-left: 10px; padding-right: 10px; }
+    }
+    html, body { overflow-x: hidden; }
   </style>
   {% block extra_head %}{% endblock %}
   <script>
@@ -487,8 +689,9 @@
 </head>
 <body>
 <div class="app-wrapper">
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
   <!-- Sidebar -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
       <div class="brand-name">Quick<span>Resume</span></div>
       <div class="brand-sub">AI-Powered Resume Tailor</div>
@@ -503,19 +706,76 @@
       <a href="{% url 'master_resume_list' %}" class="{% if 'master_resume' in request.resolver_match.url_name %}active{% endif %}">
         <span class="nav-icon">&#9776;</span> Master Resumes
       </a>
+      {% load factbase_tags %}{% if request.user|uses_new_method %}
+      <a href="{% url 'factbase:home' %}" class="{% if request.resolver_match.app_name == 'factbase' %}active{% endif %}">
+        <span class="nav-icon">&#9783;</span> Fact Base
+      </a>
+      {% endif %}
       <a href="{% url 'tailored_resume_list' %}" class="{% if 'tailored_resume' in request.resolver_match.url_name %}active{% endif %}">
         <span class="nav-icon">&#9997;</span> My Resumes
       </a>
+      <a href="{% url 'prompt_list' %}" class="{% if 'prompt' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#128221;</span> Prompts
+      </a>
 
       <div class="sidebar-section-label">Jobs</div>
+      <a href="{% url 'application_board' %}" class="{% if request.resolver_match.url_name == 'application_board' %}active{% endif %}">
+        <span class="nav-icon">&#9638;</span> Applications
+      </a>
+      <a href="{% url 'interview_list' %}" class="{% if 'interview' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#127908;</span> Interviews
+      </a>
       <a href="{% url 'job_description_list' %}" class="{% if 'job_description' in request.resolver_match.url_name %}active{% endif %}">
         <span class="nav-icon">&#128203;</span> Job Descriptions
+      </a>
+      <a href="{% url 'govjobs_posting_list' %}" class="{% if 'govjobs' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#127963;</span> Government JDs
+      </a>
+      <a href="{% url 'remotejobs_posting_list' %}" class="{% if 'remotejobs' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#127757;</span> Remote Jobs
       </a>
       <a href="{% url 'generate_resume' %}" class="{% if request.resolver_match.url_name == 'generate_resume' %}active{% endif %}">
         <span class="nav-icon">&#10024;</span> Generate Resume
       </a>
+      <a href="{% url 'batch_generate_resume' %}" class="{% if request.resolver_match.url_name == 'batch_generate_resume' %}active{% endif %}">
+        <span class="nav-icon">&#128257;</span> Batch Generate
+      </a>
 
+      <div class="sidebar-section-label">Surveillance <span class="wip-badge">WIP</span></div>
+      <a href="{% url 'surveillance_company_list' %}" class="{% if request.resolver_match.url_name == 'surveillance_company_list' or request.resolver_match.url_name == 'surveillance_company_create' %}active{% endif %}">
+        <span class="nav-icon">&#127970;</span> Companies
+      </a>
+      <a href="{% url 'surveillance_job_list' %}" class="{% if request.resolver_match.url_name == 'surveillance_job_list' %}active{% endif %}">
+        <span class="nav-icon">&#128188;</span> Jobs
+      </a>
+      <a href="{% url 'surveillance_source_list' %}" class="{% if 'surveillance_source' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#128269;</span> Job Sources
+      </a>
+      <a href="{% url 'surveillance_cron_dashboard' %}" class="{% if 'surveillance_cron' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#9881;</span> Manual Jobs
+      </a>
+
+      <div class="sidebar-section-label">Advisor <span class="wip-badge">WIP</span></div>
+      <a href="{% url 'advisor_session_list' %}" class="{% if 'advisor' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#128172;</span> Advisor
+      </a>
+
+      <div class="sidebar-section-label">Analysis <span class="wip-badge">WIP</span></div>
+      <a href="{% url 'analysis_run_list' %}" class="{% if request.resolver_match.url_name == 'analysis_run_list' or request.resolver_match.url_name == 'analysis_run_new' or request.resolver_match.url_name == 'analysis_run_detail' %}active{% endif %}">
+        <span class="nav-icon">&#128269;</span> Resume Alignment
+      </a>
+      <a href="{% url 'analysis_candidate_profile_list' %}" class="{% if 'candidate_profile' in request.resolver_match.url_name %}active{% endif %}">
+        <span class="nav-icon">&#128202;</span> Candidate Profile
+      </a>
+
+      <a href="{% url 'gmail_reviews' %}" class="{% if request.resolver_match.url_name == 'gmail_reviews' or request.resolver_match.url_name == 'gmail_review_detail' %}active{% endif %}"><span class="nav-icon">&#128231;</span> Gmail Review</a>
       <div class="sidebar-section-label">System</div>
+      {% if request.user.is_staff %}<a href="{% url 'eval_dashboard' %}">Model evaluations</a>{% endif %}
+      <a href="{% url 'evidence_library' %}">Evidence Library</a>
+      <a href="{% url 'setup_health' %}" class="{% if request.resolver_match.url_name == 'setup_health' %}active{% endif %}"><span class="nav-icon">&#10003;</span> Setup &amp; Health</a>
+      <a href="{% url 'background_work' %}" class="{% if request.resolver_match.url_name == 'background_work' %}active{% endif %}">
+        <span class="nav-icon">&#9201;</span> Background Work
+      </a>
       <a href="{% url 'user_story' %}" class="{% if request.resolver_match.url_name == 'user_story' %}active{% endif %}">
         <span class="nav-icon">&#128100;</span> User Story
       </a>
@@ -527,18 +787,27 @@
       </a>
     </nav>
     <div class="sidebar-footer">
-      QuickResume &mdash; Local AI Resume Tool
+      {% if user.is_authenticated %}
+        Signed in as {{ user.username }} &middot;
+        <form method="post" action="{% url 'logout' %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" style="background:none;border:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;">Log out</button>
+        </form>
+      {% else %}
+        QuickResume &mdash; Local AI Resume Tool
+      {% endif %}
     </div>
   </aside>
 
   <!-- Main Content -->
   <div class="main-content">
     <div class="topbar">
+      <button type="button" id="nav-toggle" class="btn btn-secondary nav-toggle" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">&#9776;</button>
       <div class="topbar-title">{% block page_title %}QuickResume{% endblock %}</div>
-      <div class="topbar-actions">
-        <button id="theme-toggle" class="btn btn-secondary btn-sm" aria-label="Toggle Theme" title="Toggle Theme" style="padding: 6px 10px; font-size: 14px; margin-right: 8px;">
+      <button id="theme-toggle" class="btn btn-secondary btn-sm" aria-label="Toggle Theme" title="Toggle Theme" style="padding: 6px 10px; font-size: 14px;">
           <span id="theme-icon">☀️</span>
         </button>
+      <div class="topbar-actions">
         {% block topbar_actions %}{% endblock %}
       </div>
     </div>
@@ -560,6 +829,27 @@
 </div>
 {% block extra_scripts %}{% endblock %}
 <script>
+  document.querySelectorAll('table.table-stack').forEach(function (table) {
+    var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+    table.querySelectorAll('tbody tr').forEach(function (row) {
+      Array.prototype.forEach.call(row.children, function (cell, i) { if (heads[i]) cell.setAttribute('data-label', heads[i]); });
+    });
+  });
+  (function () {
+    var toggle = document.getElementById('nav-toggle');
+    var sidebar = document.getElementById('sidebar');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    if (!toggle || !sidebar) return;
+    function setOpen(open) {
+      document.body.classList.toggle('nav-open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    toggle.addEventListener('click', function () { setOpen(!document.body.classList.contains('nav-open')); });
+    backdrop.addEventListener('click', function () { setOpen(false); });
+    sidebar.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    window.addEventListener('resize', function () { if (window.innerWidth > 768) setOpen(false); });
+  })();
   document.addEventListener("DOMContentLoaded", () => {
     const themeToggle = document.getElementById('theme-toggle');
     const themeIcon = document.getElementById('theme-icon');

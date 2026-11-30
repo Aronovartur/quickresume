@@ -1,0 +1,60 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{{ title }} — QuickResume{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'prompt_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px;">
+  <div class="card-title"><span class="title-icon">&#128221;</span> {{ title }}</div>
+
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="{{ form.name.id_for_label }}">Prompt Name</label>
+        {{ form.name }}
+        {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="{{ form.target_model.id_for_label }}">Target Model</label>
+        {{ form.target_model }}
+        {% if form.target_model.errors %}<ul class="errorlist">{% for e in form.target_model.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">Leave blank to use this prompt for any model with no more specific match.</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.content.id_for_label }}">Prompt Content</label>
+      {{ form.content }}
+      {% if form.content.errors %}<ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">
+        PDF rendering depends on specific structural markers in the model's output —
+        <code>##</code> section headers, <code>###</code> role headers, <code>@@</code>
+        location/dates lines, and <code>-</code> bullets. If you rewrite the FORMAT RULES
+        section, keep these markers intact; removing them breaks rendering, not just the
+        writing style.
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="form-check">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active (used for matching generations)</label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:8px;">
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Changes</button>
+      <a href="{% url 'prompt_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

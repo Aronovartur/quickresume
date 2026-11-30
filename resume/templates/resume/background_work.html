@@ -1,0 +1,65 @@
+{% extends "resume/base.html" %}
+{% block title %}Background Work — QuickResume{% endblock %}
+{% block page_title %}Background Work{% endblock %}
+{% block content %}
+{% include "govjobs/_run_card.html" %}
+{% include "remotejobs/_run_card.html" %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+    <div>
+      <div class="card-title">Your background work</div>
+      <p class="form-help">Active jobs appear first. Resume and analysis queues process the oldest waiting items first. Refresh to see the latest status.</p>
+    </div>
+    <a class="btn btn-secondary" href="{% url 'background_work' %}?page={{ page.number }}">Refresh</a>
+  </div>
+  <p><a href="{% url 'generation_checkpoints' %}">Review saved generation results</a> — finish interrupted processing without repeating the primary model request.</p>
+  <p class="form-help">Watchdog: {{ watchdog.message }} <a href="{% url 'setup_health' %}">Setup &amp; Health</a></p>
+  {% if resume_retry_at %}<div class="alert alert-warning">The resume worker could not start. The watchdog can try again after {{ resume_retry_at|date:"M j, H:i:s" }}. Your queued resumes are retained.</div>{% endif %}
+  {% if analysis_retry_at %}<div class="alert alert-warning">The analysis worker could not start. The watchdog can try again after {{ analysis_retry_at|date:"M j, H:i:s" }}. Your queued analyses are retained.</div>{% endif %}
+  <p class="form-help">For interrupted model calls, review existing results before retrying: the provider may already have charged. Cancelling cannot undo a request already sent.</p>
+  {% if page.object_list %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Work</th><th>Status</th><th>Progress / worker</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for row in page %}
+        <tr>
+          <td>
+            {% if row.url %}<a href="{{ row.url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}
+            <div class="form-help">{{ row.kind_label }} · {{ row.work_time|date:"M j, Y H:i" }}</div>
+          </td>
+          <td>
+            <span class="badge {% if row.work_status == 'failed' %}badge-red{% elif row.is_active %}badge-blue{% else %}badge-gray{% endif %}">{{ row.work_status|capfirst }}</span>
+            {% if row.work_error %}<p style="max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere;">{{ row.work_error }}</p>{% endif %}
+          </td>
+          <td>
+            {% if row.kind == 'worker' %}{{ row.progress_current }}{% if row.progress_total != None %} / {{ row.progress_total }}{% endif %} items processed{% endif %}
+            {% if row.lease_expired %}<p class="form-help">Worker heartbeat expired; awaiting recovery.</p>
+            {% elif row.is_active and row.heartbeat %}<p class="form-help">Last heartbeat {{ row.heartbeat|timesince }} ago.</p>
+            {% elif row.work_status == 'queued' %}<p class="form-help">Waiting for a worker.</p>
+            {% elif row.is_active %}<p class="form-help">Waiting for the worker to check in.</p>{% endif %}
+          </td>
+          <td>
+            {% if row.kind == 'resume' %}
+              {% if row.work_status == 'failed' or row.work_status == 'cancelled' %}
+              <form method="post" action="{% url 'application_generation_retry' row.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Retry generation</button></form>
+              {% elif row.work_status == 'queued' or row.work_status == 'generating' %}
+              <form method="post" action="{% url 'application_generation_cancel' row.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Cancel generation</button></form>
+              {% endif %}
+            {% elif row.kind == 'worker' and row.work_status == 'running' %}
+              <form method="post" action="{% url 'background_worker_cancel' row.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Stop worker</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div style="display:flex;justify-content:space-between;margin-top:20px;">
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <div>{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+    {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?page={{ page.next_page_number }}">Next</a>{% endif %}</div>
+  </div>
+  {% else %}<p>No background work yet. Generate a resume to get started.</p>{% endif %}
+</div>
+{% endblock %}

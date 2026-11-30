@@ -1,0 +1,176 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Jobs — QuickResume{% endblock %}
+{% block page_title %}Sourced Jobs{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Companies</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128188;</span> Sourced Jobs</div>
+
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+    {% if filters.company %}<input type="hidden" name="company" value="{{ filters.company }}">{% endif %}
+    <div>
+      <label class="form-label" for="f-q">Search</label>
+      <input id="f-q" class="form-control" type="text" name="q" value="{{ filters.q }}" placeholder="title or description" style="min-width:180px;">
+    </div>
+    <div>
+      <label class="form-label" for="f-location">Location</label>
+      <input id="f-location" class="form-control" type="text" name="location" value="{{ filters.location }}" placeholder="any" style="width:150px;">
+    </div>
+    <div>
+      <label class="form-label" for="f-mode">Work mode</label>
+      <select id="f-mode" class="form-control" name="work_mode">
+        <option value="">Any</option>
+        {% for value, label in work_mode_choices %}
+          <option value="{{ value }}" {% if filters.work_mode == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="f-source">Source</label>
+      <select id="f-source" class="form-control" name="source">
+        <option value="">Any</option>
+        {% for value, label in source_choices %}
+          <option value="{{ value }}" {% if filters.source == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="f-age">Posted</label>
+      <select id="f-age" class="form-control" name="max_age">
+        {% for value, label in max_age_choices %}
+          <option value="{{ value }}" {% if filters.max_age == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="f-sort">Sort</label>
+      <select id="f-sort" class="form-control" name="sort">
+        <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest first</option>
+        <option value="match" {% if filters.sort == 'match' %}selected{% endif %}>Best match to my resume</option>
+        <option value="semantic" {% if filters.sort == 'semantic' %}selected{% endif %}>Closest in meaning (local Ollama)</option>
+      </select>
+    </div>
+    {% if masters|length > 1 %}
+    <div>
+      <label class="form-label" for="f-resume">Resume</label>
+      <select id="f-resume" class="form-control" name="resume">
+        {% for m in masters %}
+          <option value="{{ m.pk }}" {% if master and master.pk == m.pk %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <label style="font-size:13px;display:flex;gap:6px;align-items:center;padding-bottom:8px;" title="Also show jobs whose location is blank or just 'Remote'">
+      <input type="checkbox" name="include_unknown" value="1" {% if filters.include_unknown %}checked{% endif %}> Include unknown location
+    </label>
+    <label style="font-size:13px;display:flex;gap:6px;align-items:center;padding-bottom:8px;" title="Jobs the ATS no longer lists (filled or pulled)">
+      <input type="checkbox" name="show_closed" value="1" {% if filters.show_closed %}checked{% endif %}> Show closed
+    </label>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="{% url 'surveillance_job_list' %}" class="btn btn-secondary btn-sm">Reset</a>
+  </form>
+
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px;">
+    {{ total }} job{{ total|pluralize }}
+    {% if filters.location %}in <strong>{{ filters.location }}</strong>{% else %}in any location{% endif %}.
+    {% if master %}
+      Match is keyword coverage of the posting by <strong>{{ master.name }}</strong> — free, no model call, and a sort order rather than a verdict on fit.
+    {% else %}
+      Add a master resume to see a match score and rank by it.
+    {% endif %}
+    {% if semantic %}
+      Sorted by meaning: how close each posting is to <strong>{{ master.name }}</strong>, using your local Ollama embeddings. {{ unscored }} posting{{ unscored|pluralize }} not embedded yet{% if unscored %} — run <code>manage.py embed_jobs</code>{% endif %}.
+    {% elif unscored %}{{ unscored }} not scored yet — reload to continue.{% endif %}
+    {% if semantic_error %}<span style="color:var(--danger, #c0392b);">Couldn't sort by meaning: {{ semantic_error }}</span>{% endif %}
+    {% if ranked_capped %}Ranking covers the {{ max_ranked }} most recent matches only; narrow the filters to see the rest.{% endif %}
+  </p>
+
+  {% if page.object_list %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Company</th>
+          {% if master %}<th>{% if semantic %}Similarity{% else %}Match{% endif %}</th>{% endif %}
+          <th>Source</th>
+          <th>Location</th>
+          <th>Pay / Mode</th>
+          <th>Posted</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in page.object_list %}
+        <tr>
+          <td><a href="{% url 'surveillance_job_detail' job.pk %}">{{ job.title }}</a></td>
+          <td>{{ job.company.name }}</td>
+          {% if master %}
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if semantic %}
+              {% if job.similarity is not None %}{{ job.similarity|floatformat:2 }}{% else %}<span style="color:var(--text-muted);">—</span>{% endif %}
+            {% elif job.match and job.match.total_terms %}
+              <span class="badge {% if job.match.percent >= 60 %}badge-green{% elif job.match.percent >= 35 %}badge-yellow{% else %}badge-gray{% endif %}">{{ job.match.percent }}%</span>
+              <span style="color:var(--text-muted);">{{ job.match.matched_count }}/{{ job.match.total_terms }}</span>
+            {% else %}
+              <span style="color:var(--text-muted);">—</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td>
+            <span class="badge {% if job.source == 'custom' %}badge-purple{% else %}badge-blue{% endif %}">{{ job.get_source_display }}</span>
+          </td>
+          <td>
+            {{ job.location|default:"—" }}
+            {% if job.location_matches_company %}<span class="badge badge-green" style="margin-left:6px;">match</span>{% endif %}
+          </td>
+          <td style="font-size:13px;">
+            {% if job.pay_raw %}<div>{{ job.pay_raw }}</div>{% endif %}
+            {% if job.work_mode %}<span class="badge badge-purple">{{ job.get_work_mode_display }}</span>{% endif %}
+            {% if not job.pay_raw and not job.work_mode %}—{% endif %}
+          </td>
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if job.posted_at %}
+              <span title="{{ job.posted_at|date:'M j, Y' }} (reported by the employer's ATS)">{{ job.posted_at|timesince }} ago</span>
+            {% else %}
+              <span style="color:var(--text-muted);" title="The source doesn't report a posting date — this is when we first found it">seen {{ job.first_seen_at|timesince }} ago</span>
+            {% endif %}
+            {% if job.closed_at %}
+              <span class="badge badge-red" title="No longer listed by the ATS as of {{ job.closed_at|date:'M j, Y' }}">Closed</span>
+            {% elif job.is_stale %}
+              <span class="badge badge-yellow" title="Posted more than {{ stale_after_days }} days ago">Stale</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{% url 'surveillance_job_create_jd' job.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">&#10024; Tailor Resume</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page.paginator.num_pages > 1 %}
+  <div style="display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px;font-size:13px;">
+    {% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&page={{ page.previous_page_number }}">&larr; Prev</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&page={{ page.next_page_number }}">Next &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128188;</div>
+    <h3>No jobs match these filters</h3>
+    <p>Try a different location (clear the box for any location), tick "Include unknown location", or hit Reset. Jobs appear once the ATS syncs run for enriched companies.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

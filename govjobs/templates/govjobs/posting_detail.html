@@ -1,0 +1,128 @@
+{% extends "resume/base.html" %}
+{% load tz %}
+
+{% block title %}{{ posting.title }} — Government JDs{% endblock %}
+{% block page_title %}{{ posting.title }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'govjobs_posting_list' %}" class="btn btn-secondary btn-sm">&larr; Government JDs</a>
+  {% if posting.source_url %}
+    <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer"
+       class="btn btn-secondary btn-sm">&#8599; Original posting</a>
+  {% endif %}
+  <form method="post" action="{% url 'govjobs_posting_import' posting.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-sm">&#10024; Import &amp; Tailor</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#127963;</span> Posting details
+    {% if posting.source == 'gojobs_on' %}
+      <span class="badge badge-blue" style="margin-left:8px;">Ontario</span>
+    {% else %}
+      <span class="badge badge-purple" style="margin-left:8px;">Federal</span>
+    {% endif %}
+    {% if not posting.is_active %}
+      <span class="badge badge-red" style="margin-left:4px;">no longer on the board</span>
+    {% endif %}
+    {% if posting.listing_type != 'regular' %}
+      <span class="badge badge-yellow" style="margin-left:4px;">{{ posting.get_listing_type_display }}</span>
+    {% endif %}
+    {% if posting.fed_to_quickresume %}
+      <span class="badge badge-gray" style="margin-left:4px;">imported</span>
+    {% else %}
+      <span class="badge badge-green" style="margin-left:4px;">not yet imported</span>
+    {% endif %}
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th style="width:220px;">Organization</th><td>{{ posting.department_or_ministry|default:"—" }}</td></tr>
+        {% if posting.division %}<tr><th>Division</th><td>{{ posting.division }}</td></tr>{% endif %}
+        <tr><th>Location</th><td>
+          {{ posting.city|default:"—" }}{% if posting.region %}, {{ posting.region }}{% endif %}
+        </td></tr>
+        {% if posting.job_term %}<tr><th>Job term</th><td>{{ posting.job_term }}</td></tr>{% endif %}
+        <tr><th>Salary</th><td>
+          {{ posting.salary_raw|default:"—" }}
+          {% if posting.salary_min and posting.salary_max %}
+            <span style="color:var(--text-muted);font-size:12px;">
+              (parsed: {{ posting.salary_min }}–{{ posting.salary_max }})
+            </span>
+          {% endif %}
+        </td></tr>
+        {% if posting.category %}<tr><th>Category</th><td>{{ posting.category }}</td></tr>{% endif %}
+        {% if posting.language_requirement %}<tr><th>Language</th><td>{{ posting.language_requirement }}</td></tr>{% endif %}
+        {# Display the date in the normalization zone retained by the importer. #}
+        {% if posting.deadline_metadata.raw_text %}<tr><th>Source closing text</th><td>{{ posting.deadline_metadata.raw_text }}</td></tr>{% endif %}
+        {% if posting.deadline_metadata.assumptions %}<tr><th>Deadline assumptions</th><td>{{ posting.deadline_metadata.assumptions }}</td></tr>{% endif %}
+        <tr><th>Closing date</th><td>
+          {% if posting.apply_by %}
+            {% timezone posting.deadline_metadata.normalized_timezone|default:"America/Toronto" %}{{ posting.apply_by|date:"M j, Y, P T" }}{% endtimezone %}
+          {% else %}—{% endif %}
+        </td></tr>
+        {% if posting.posted_on %}<tr><th>Posted on</th><td>{{ posting.posted_on|date:"M j, Y" }}</td></tr>{% endif %}
+        {% if posting.status %}<tr><th>Status</th><td>{{ posting.status }}</td></tr>{% endif %}
+        <tr><th>Source ID</th><td><code>{{ posting.get_source_display }} / {{ posting.external_id }}</code></td></tr>
+        <tr><th>Collected</th><td>{{ posting.scraped_at|date:"M j, Y, P" }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if master %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#127919;</span> Fit to {{ master.name }}</div>
+  <p>
+    {% if posting.match and posting.match.total_terms %}
+      <span class="badge {% if posting.match.percent >= 60 %}badge-green{% elif posting.match.percent >= 35 %}badge-yellow{% else %}badge-gray{% endif %}">{{ posting.match.percent }}%</span>
+      keyword coverage &mdash; {{ posting.match.matched_count }} of {{ posting.match.total_terms }} key terms in the posting appear in your resume.
+    {% elif posting.text_pending %}
+      <span style="color:var(--text-muted);">No score yet: the employer's posting text has not been fetched.</span>
+    {% else %}
+      <span style="color:var(--text-muted);">Not scored.</span>
+    {% endif %}
+  </p>
+  {% if govt_model %}
+  <div style="margin-top:12px;">
+    {% if posting.assessment %}
+      <p>
+        <strong>Reader:</strong>
+        <span class="badge {% if posting.assessment.fit_level == 'strong' %}badge-green{% elif posting.assessment.fit_level == 'moderate' %}badge-yellow{% else %}badge-gray{% endif %}">{{ posting.assessment.get_fit_level_display }}</span>
+        <span class="form-help">by {{ posting.assessment.model_used }}, once; it is not refreshed</span>
+      </p>
+      {% if posting.assessment.critical_gap %}<p><strong>Biggest gap:</strong> {{ posting.assessment.critical_gap }}</p>{% endif %}
+    {% endif %}
+    {% if not posting.assessment and not posting.fed_to_quickresume and not posting.text_pending %}
+    <form method="post" action="{% url 'govjobs_posting_assess' posting.pk %}" style="margin-top:8px;">
+      {% csrf_token %}
+      <input type="hidden" name="resume" value="{{ master.pk }}">
+      <button type="submit" class="btn btn-secondary btn-sm">Assess with {{ govt_model }}</button>
+      <span class="form-help">One call; each posting is read once.</span>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="form-help" style="margin-top:8px;">
+    <strong>Model fit reading is off.</strong> Set a Govt Fit Scoring Model in
+    <a href="{% url 'settings' %}">Settings</a> to get a model's read and the biggest gap.
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Description</div>
+  {% if posting.description %}
+    <div style="white-space:pre-wrap;line-height:1.6;">{{ posting.description }}</div>
+  {% else %}
+    <div class="empty-state">
+      <p>This posting has no description body. Open the original posting to read it in full.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

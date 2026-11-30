@@ -1,0 +1,41 @@
+/* Shared by the record page and the setup guide. */
+
+.guide ol, .guide ul, .howto ol, .howto ul { padding-left: 22px; margin: 8px 0 0; }
+.guide li, .howto li { margin-bottom: 7px; font-size: 14px; }
+.guide code, .howto code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+.guide pre, .howto pre { background: var(--bg); padding: 12px; border-radius: 8px; font-size: 13px; overflow-x: auto; margin: 8px 0; }
+.guide p, .howto p { font-size: 14px; margin: 8px 0 0; }
+.howto .muted { color: var(--text-muted); }
+
+/* Segmented switch (record page: Browser tab / Loopback device). */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+.seg label { position: relative; margin: 0; cursor: pointer; font-size: 13px; font-weight: 500; }
+.seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.seg span { display: block; padding: 7px 14px; color: var(--text-muted); transition: background var(--transition), color var(--transition); }
+.seg input:checked + span { background: var(--accent); color: #fff; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg input:disabled + span { opacity: 0.45; cursor: not-allowed; }
+.seg label + label { border-left: 1px solid var(--border); }
+
+/* Tab strips (setup guide: method and operating system). */
+.howto-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.howto-tabs button {
+  appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 500; color: var(--text-muted); cursor: pointer;
+}
+.howto-tabs button:hover { color: var(--text); }
+.howto-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.howto-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+[data-tab-panel][hidden] { display: none; }
+
+.compare { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.compare thead th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.compare tbody th { font-weight: 600; width: 22%; }
+@media (max-width: 640px) {
+  .compare thead { display: none; }
+  .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: auto; }
+  .compare tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .compare th, .compare td { border: 0; padding: 3px 0; }
+  .compare td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); font-weight: 600; }
+}

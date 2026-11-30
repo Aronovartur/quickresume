@@ -3,9 +3,14 @@
   "name": "QuickResume JD Clipper",
   "version": "1.0",
   "description": "Highlight any job posting element, extract it with AI, and push it to QuickResume.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
   "host_permissions": [
-    "http://localhost:8888/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
     "https://openrouter.ai/*"
   ],
   "background": {
@@ -22,8 +27,21 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.gojobs.gov.on.ca/*"
+      ],
+      "js": [
+        "gojobs.js"
+      ],
       "run_at": "document_idle"
     }
   ],

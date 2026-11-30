@@ -1,0 +1,45 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Import Companies (JSON) — QuickResume{% endblock %}
+{% block page_title %}Import Companies from JSON{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:700px;">
+  <div class="card-title"><span class="title-icon">&#128229;</span> Import Companies from JSON</div>
+
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    Takes a JSON array of company objects, in the same shape the
+    <a href="{% url 'surveillance_company_export_json' %}">Export JSON</a> button produces. Companies are
+    matched to existing ones by name. Choose below whether to only add companies that don't already
+    exist, or to also overwrite the details of ones that do — locked companies are always left alone
+    either way.
+  </p>
+
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="form-group" style="margin-bottom:14px;">
+      <label class="form-label" for="{{ form.json_file.id_for_label }}">{{ form.json_file.label }}</label>
+      {{ form.json_file }}
+      {% if form.json_file.errors %}<ul class="errorlist">{% for e in form.json_file.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.json_file.help_text }}</div>
+    </div>
+
+    <div class="form-group" style="margin-bottom:18px;">
+      <label class="form-label">{{ form.mode.label }}</label>
+      {% if form.mode.errors %}<ul class="errorlist">{% for e in form.mode.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      {% for radio in form.mode %}
+        <div class="form-check" style="margin-bottom:6px;">
+          {{ radio.tag }}
+          <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        </div>
+      {% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg">&#10003; Import</button>
+  </form>
+</div>
+{% endblock %}

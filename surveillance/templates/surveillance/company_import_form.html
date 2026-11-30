@@ -1,0 +1,34 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Import Companies — QuickResume{% endblock %}
+{% block page_title %}Import Companies from CSV{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:700px;">
+  <div class="card-title"><span class="title-icon">&#128228;</span> Import Companies from CSV</div>
+
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    Required columns: <code>company, city, detected_ats, matched_url, matched_slug</code>.
+    Rows detected as Greenhouse are imported straight to <span class="badge badge-green">Enriched</span>
+    with their token already set. Rows on any other ATS (Lever, Ashby, ...) are imported as
+    <span class="badge badge-red">Manual Review</span>, since only Greenhouse scraping is supported today —
+    their careers URL is kept on file either way.
+    Matches existing companies by name (case-insensitive) and updates them instead of duplicating.
+  </p>
+
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label" for="{{ form.csv_file.id_for_label }}">{{ form.csv_file.label }}</label>
+      {{ form.csv_file }}
+      {% if form.csv_file.errors %}<ul class="errorlist">{% for e in form.csv_file.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.csv_file.help_text }}</div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg">&#10003; Import</button>
+  </form>
+</div>
+{% endblock %}

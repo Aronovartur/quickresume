@@ -1,0 +1,8 @@
+/* LaTeX: centered serif header, Title-Case headers with a full-width rule. */
+.rr-name { text-align: center; letter-spacing: 0.03em; }
+.rr-contact { text-align: center; color: #1f2937; }
+.rr-h2 { text-transform: none; letter-spacing: 0; border-bottom: 0.8pt solid #000; padding-bottom: 1pt; }
+.rr-co { font-weight: 700; }
+.rr-ti { font-style: italic; font-weight: 400; color: #1f2937; }
+.rr-role-meta { color: #1f2937; }
+.rr-dates { font-weight: 700; }

@@ -1,0 +1,450 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{% if batch_request.items|length == 1 %}Generating Your Resume{% else %}Batch Generation #{{ batch_request.pk }}{% endif %} — QuickResume{% endblock %}
+{% block page_title %}{% if batch_request.items|length == 1 %}Generating Your Resume{% else %}Batch Generation #{{ batch_request.pk }}{% endif %}{% endblock %}
+
+{% block topbar_actions %}
+  {% if batch_request.items|length == 1 %}
+  <a href="{% url 'generate_resume' %}" class="btn btn-secondary btn-sm">&larr; Generate Resume</a>
+  {% else %}
+  <a href="{% url 'batch_generate_resume' %}" class="btn btn-secondary btn-sm">&larr; Batch Generate</a>
+  {% endif %}
+  <a href="{% url 'tailored_resume_list' %}" class="btn btn-primary btn-sm">My Resumes</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .cron-progress-bar-track {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .cron-progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+  .stream-transcript {
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+  .stream-turn + .stream-turn { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 16px; }
+  .stream-turn-head {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .stream-status {
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 3px 0 3px 14px;
+    position: relative;
+  }
+  .stream-status::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 9px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.7;
+  }
+  .stream-error { font-size: 12px; color: var(--danger); padding: 3px 0; }
+  .stream-end { font-size: 12px; color: var(--success); padding: 3px 0; }
+  .stream-body, .stream-assessment {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text);
+    margin: 10px 0 0;
+  }
+  .stream-assessment {
+    color: var(--text-muted);
+    border-left: 2px solid var(--border);
+    padding-left: 12px;
+    margin-top: 14px;
+  }
+  .stream-assessment-head {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-top: 16px;
+  }
+  .stream-reasoning { margin-top: 8px; }
+  .stream-reasoning summary { font-size: 12px; color: var(--text-muted); cursor: pointer; }
+  .stream-reasoning pre {
+    white-space: pre-wrap;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 6px 0 0;
+    padding-left: 12px;
+    border-left: 2px solid var(--border);
+  }
+  .stream-cursor {
+    display: inline-block;
+    width: 7px;
+    height: 14px;
+    vertical-align: -2px;
+    background: var(--accent);
+    animation: stream-blink 1s steps(2, start) infinite;
+  }
+  @keyframes stream-blink { to { visibility: hidden; } }
+  .stream-empty { font-size: 12px; color: var(--text-muted); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#10024;</span> Status</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if batch_request.queued %}<span class="badge badge-gray">Queued</span>
+    {% elif batch_request.pending_batch_items %}<span class="badge badge-blue">Waiting on OpenRouter Batch API</span>
+    {% elif batch_request.cron_job_run.status == 'running' %}<span class="badge badge-blue">Running</span>
+    {% elif batch_request.cron_job_run.status == 'succeeded' %}<span class="badge badge-green">Done</span>
+    {% elif batch_request.cron_job_run.status == 'failed' %}<span class="badge badge-red">Failed</span>
+    {% elif batch_request.cron_job_run.status == 'stopped' %}<span class="badge badge-gray">Stopped</span>
+    {% endif %}
+  </div>
+
+  {% if batch_request.queued %}
+  <p style="font-size:13px;color:var(--text-muted);margin-top:16px;">
+    Another generation is already running, so this one is waiting its turn. It starts automatically
+    when that finishes &mdash; this page refreshes on its own, and you can leave and come back.
+  </p>
+  {% elif batch_request.cron_job_run.status == 'running' %}
+  <div style="margin-top:16px;">
+    <div class="cron-progress-bar-track">
+      <div class="cron-progress-bar-fill" style="width: {% widthratio batch_request.cron_job_run.current batch_request.cron_job_run.total|default:1 100 %}%;"></div>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:4px;" class="cron-progress-text">
+      {{ batch_request.cron_job_run.current }}{% if batch_request.cron_job_run.total %} / {{ batch_request.cron_job_run.total }}{% endif %}
+      {% if batch_request.cron_job_run.current_label %} &mdash; {{ batch_request.cron_job_run.current_label }}{% endif %}
+    </div>
+    <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+      Generating in the background — you can leave this page and come back; nothing here will be lost.
+    </p>
+  </div>
+  {% elif batch_request.pending_batch_items %}
+  <div style="margin-top:16px;">
+    <p style="font-size:13px;color:var(--text-muted);">
+      Submitted to OpenRouter's Batch API (status: <code>{{ batch_request.batch_api_status|default:"validating" }}</code>).
+      Batch-only models are processed asynchronously by OpenRouter over up to a 24-hour window —
+      this page checks automatically every 20s, and you can close it and come back any time; nothing here will be lost.
+    </p>
+  </div>
+  {% elif batch_request.cron_job_run.status == 'failed' and batch_request.cron_job_run.error_message %}
+  <p style="color:var(--danger);margin-top:12px;">{{ batch_request.cron_job_run.error_message }}</p>
+  {% endif %}
+</div>
+
+{% if batch_request.cron_job_run.status == 'running' %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#9997;</span> Live</div>
+  <div class="stream-transcript" id="stream-transcript">
+    <p class="stream-empty">Waiting for the model&hellip;</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Results</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job Title</th>
+          <th>Company</th>
+          <th>Status</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td><strong>{{ r.job_description.title|default:"—" }}</strong></td>
+          <td>{{ r.job_description.company|default:"—" }}</td>
+          <td>
+            {% if r.ok %}
+              {% if r.pdf_error %}
+              <span class="badge badge-gray">Resume saved, PDF failed</span>
+              {% else %}
+              <span class="badge badge-green">Generated</span>
+              {% endif %}
+            {% else %}
+            <span class="badge" style="background:#e0526022;color:#e05260;border:1px solid #e0526044;">Failed</span>
+            {% endif %}
+          </td>
+          <td style="font-size:13px;color:var(--text-muted);">
+            {% if r.ok %}
+              {% if r.pdf_error %}{{ r.pdf_error }}{% endif %}
+              {% if r.tailored_resume %}<a href="{% url 'tailored_resume_detail' r.tailored_resume.pk %}">View resume &rarr;</a>{% endif %}
+            {% else %}
+              {{ r.error }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% for jd in pending_jds %}
+        <tr>
+          <td><strong>{{ jd.title }}</strong></td>
+          <td>{{ jd.company|default:"—" }}</td>
+          <td><span class="badge badge-gray">Pending&hellip;</span></td>
+          <td></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if batch_request.queued %}
+<script>setTimeout(function () { window.location.reload(); }, 8000);</script>
+{% endif %}
+{% if batch_request.items|length == 1 and batch_request.cron_job_run.status == 'succeeded' and results.0.ok %}
+<script>
+  // A single-item batch (from the regular Generate Resume form) has nothing
+  // useful to show on this progress page once it's done — go straight to
+  // the resume, the same place the old synchronous flow used to land.
+  window.location.replace("{% url 'tailored_resume_detail' results.0.tailored_resume.pk %}");
+</script>
+{% elif batch_request.cron_job_run.status == 'running' %}
+<script>
+  (function () {
+    // The tokens are produced by a detached subprocess, which appends them
+    // to a transcript file (resume/services/stream_log.py); this polls the
+    // status endpoint for whatever is new past the byte offset we last saw
+    // and plays it back at a readable pace. Revealing character-by-character
+    // rather than dumping each poll's chunk is the whole point — arriving
+    // chunks are lumpy, and a steady reveal is what reads as "being written".
+    var STATUS_URL = "{% url 'batch_generate_status' batch_request.pk %}";
+    var POLL_MS = 500;
+
+    var transcript = document.getElementById('stream-transcript');
+    var events = [];        // parsed records not yet revealed, in order
+    var pendingChars = 0;   // characters still queued, drives the reveal rate
+    var offset = 0;
+    var finishing = false;  // job is done and the file is fully drained
+    var reloading = false;
+
+    var turn = null;        // current .stream-turn element
+    var bodyEl = null;      // <pre> holding this turn's resume text
+    var assessEl = null;    // <pre> holding the text after ===ASSESSMENT===
+    var assessHead = null;
+    var reasoningEl = null;
+    var bodyText = '';      // everything revealed for this turn so far
+    var cursor = null;
+
+    var ASSESSMENT_DELIMITER = '===ASSESSMENT===';
+
+    function atBottom() {
+      return transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 40;
+    }
+
+    function append(el) {
+      var stick = atBottom();
+      (turn || transcript).appendChild(el);
+      if (stick) transcript.scrollTop = transcript.scrollHeight;
+    }
+
+    function clearPlaceholder() {
+      var placeholder = transcript.querySelector('.stream-empty');
+      if (placeholder) placeholder.remove();
+    }
+
+    function moveCursorTo(el) {
+      if (!cursor) {
+        cursor = document.createElement('span');
+        cursor.className = 'stream-cursor';
+      }
+      el.appendChild(cursor);
+    }
+
+    function startTurn(label) {
+      clearPlaceholder();
+      turn = document.createElement('div');
+      turn.className = 'stream-turn';
+      var head = document.createElement('div');
+      head.className = 'stream-turn-head';
+      head.textContent = label;
+      turn.appendChild(head);
+      transcript.appendChild(turn);
+      bodyEl = null;
+      assessEl = null;
+      assessHead = null;
+      reasoningEl = null;
+      bodyText = '';
+      transcript.scrollTop = transcript.scrollHeight;
+    }
+
+    function line(cls, text) {
+      clearPlaceholder();
+      var el = document.createElement('div');
+      el.className = cls;
+      el.textContent = text;
+      append(el);
+      // A new step means the previous body is finished; drop the cursor
+      // back onto the newest line so it always sits at the live edge.
+      moveCursorTo(el);
+    }
+
+    function renderBody() {
+      if (!bodyEl) {
+        clearPlaceholder();
+        bodyEl = document.createElement('pre');
+        bodyEl.className = 'stream-body';
+        append(bodyEl);
+      }
+      // The model returns the resume and its fit assessment in one response,
+      // split by a delimiter that can land across two chunks — so re-split
+      // the whole accumulated text each frame rather than watching the seam.
+      var idx = bodyText.indexOf(ASSESSMENT_DELIMITER);
+      if (idx === -1) {
+        bodyEl.textContent = bodyText;
+        moveCursorTo(bodyEl);
+        return;
+      }
+      bodyEl.textContent = bodyText.slice(0, idx).trimEnd();
+      if (!assessEl) {
+        assessHead = document.createElement('div');
+        assessHead.className = 'stream-assessment-head';
+        assessHead.textContent = 'Assessment';
+        append(assessHead);
+        assessEl = document.createElement('pre');
+        assessEl.className = 'stream-assessment';
+        append(assessEl);
+      }
+      assessEl.textContent = bodyText.slice(idx + ASSESSMENT_DELIMITER.length).trimStart();
+      moveCursorTo(assessEl);
+    }
+
+    function renderReasoning(text) {
+      if (!reasoningEl) {
+        clearPlaceholder();
+        var details = document.createElement('details');
+        details.className = 'stream-reasoning';
+        var summary = document.createElement('summary');
+        summary.textContent = 'Thinking';
+        details.appendChild(summary);
+        reasoningEl = document.createElement('pre');
+        details.appendChild(reasoningEl);
+        append(details);
+      }
+      reasoningEl.textContent += text;
+    }
+
+    function apply(record, text) {
+      switch (record.t) {
+        case 'item': startTurn(record.v); break;
+        case 'status': line('stream-status', record.v); break;
+        case 'error': line('stream-error', record.v); break;
+        case 'end': line('stream-end', record.v); break;
+        case 'reasoning': renderReasoning(text); break;
+        default:
+          bodyText += text;
+          renderBody();
+      }
+    }
+
+    function enqueue(chunk) {
+      chunk.split('\n').forEach(function (raw) {
+        if (!raw) return;
+        var record;
+        try {
+          record = JSON.parse(raw);
+        } catch (e) {
+          return;  // a record the server hasn't finished writing; it never happens
+        }
+        events.push(record);
+        if (record.t === 'delta' || record.t === 'reasoning') {
+          pendingChars += record.v.length;
+        }
+      });
+    }
+
+    function frame() {
+      // Reveal faster the further behind we are, so a fast model still ends
+      // up in sync instead of trailing minutes behind its own output, and
+      // fast-forward outright once we know nothing more is coming.
+      var budget = Math.max(2, Math.ceil(pendingChars / 30));
+      if (finishing) budget *= 12;
+
+      while (budget > 0 && events.length) {
+        var record = events[0];
+        if (record.t !== 'delta' && record.t !== 'reasoning') {
+          apply(record, '');
+          events.shift();
+          continue;
+        }
+        var take = Math.min(budget, record.v.length);
+        apply(record, record.v.slice(0, take));
+        record.v = record.v.slice(take);
+        pendingChars -= take;
+        budget -= take;
+        if (!record.v.length) events.shift();
+      }
+
+      if (atBottom()) transcript.scrollTop = transcript.scrollHeight;
+
+      if (finishing && !events.length && !reloading) {
+        // Everything is on screen — reload to pick up the final results from
+        // the DB (and, for a single-item batch, trigger the redirect above).
+        reloading = true;
+        setTimeout(function () { location.reload(); }, 700);
+        return;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function pollStatus() {
+      fetch(STATUS_URL + '?offset=' + offset)
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.stream) {
+            offset = data.stream_offset;
+            enqueue(data.stream);
+          }
+          var fill = document.querySelector('.cron-progress-bar-fill');
+          var text = document.querySelector('.cron-progress-text');
+          if (fill && data.total) {
+            var pct = Math.min(100, Math.round((data.current / data.total) * 100));
+            fill.style.width = pct + '%';
+          }
+          if (text) {
+            text.textContent = data.current + (data.total ? ' / ' + data.total : '')
+              + (data.current_label ? ' \u2014 ' + data.current_label : '');
+          }
+          // Only stop once the job has finished *and* the transcript is
+          // drained: the last poll of a finished job still carries the tail
+          // of the final resume.
+          if (!data.running && !data.stream) {
+            finishing = true;
+            clearInterval(timer);
+          }
+        })
+        .catch(function () {});
+    }
+
+    var timer = setInterval(pollStatus, POLL_MS);
+    pollStatus();
+    requestAnimationFrame(frame);
+  })();
+</script>
+{% elif batch_request.pending_batch_items %}
+<script>
+  // No live progress to poll here — OpenRouter only returns results once the
+  // whole batch reaches a terminal status — so just reload periodically;
+  // the view re-checks OpenRouter (poll_and_finalize_openrouter_batch) on
+  // every load and finalizes items as soon as it's done.
+  setTimeout(function () { location.reload(); }, 20000);
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "resume/base.html" %}
+{% load static interview_extras %}
+
+{% block title %}{{ recording.title }} — QuickResume{% endblock %}
+{% block page_title %}{{ recording.title }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'interview_list' %}" class="btn btn-secondary btn-sm">&larr; Interviews</a>
+{% if recording.transcript %}<a href="{% url 'interview_transcript_txt' recording.pk %}" class="btn btn-secondary btn-sm">Download transcript</a>{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .meta-row { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+  .meta-row strong { color: var(--text); font-weight: 500; }
+  .progress { height: 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width 0.4s ease; }
+  .player { margin-bottom: 14px; }
+  .player audio { width: 100%; margin-top: 4px; }
+  .seg { display: grid; grid-template-columns: 52px 62px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .seg:last-child { border-bottom: none; }
+  .seg .ts { background: none; border: none; color: var(--accent); cursor: pointer; font-variant-numeric: tabular-nums; padding: 0; text-align: left; font-size: 13px; }
+  .seg .who { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; padding-top: 2px; }
+  .who-you { color: var(--success); }
+  .who-them { color: var(--info); }
+  .who-speaker { color: var(--text-muted); }
+  .seg.playing { background: var(--accent-glow); }
+  .share-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--bg); margin: 8px 0 4px; }
+  .share-bar > div { height: 100%; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat-grid .box { background: var(--bg); border-radius: 8px; padding: 12px 14px; }
+  .stat-grid .box .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat-grid .box .l { font-size: 12px; color: var(--text-muted); }
+  .q-list { list-style: none; padding: 0; margin: 0; }
+  .q-list li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .q-list li:last-child { border-bottom: none; }
+  .planned { color: var(--text-muted); font-size: 14px; padding-left: 18px; }
+  .planned li { margin-bottom: 4px; }
+  @media (max-width: 640px) { .seg { grid-template-columns: 44px 1fr; } .seg .who { grid-column: 2; } .seg .txt { grid-column: 1 / -1; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span><span class="title-icon">&#127908;</span> <span id="status-badge">{% include "interviews/_status_badge.html" %}</span></span>
+    <span style="font-size:12px;color:var(--text-muted);">{{ recording.get_source_display }}</span>
+  </div>
+  <div class="meta-row">
+    <span>Recorded <strong>{{ recording.created_at|date:"M j, Y g:i a" }}</strong></span>
+    {% if recording.duration_seconds %}<span>Length <strong>{{ recording.duration_seconds|clock }}</strong></span>{% endif %}
+    {% if recording.language %}<span>Language <strong>{{ recording.language }}</strong></span>{% endif %}
+    {% if recording.application %}
+    <span>Application
+      <strong><a href="{% url 'application_detail' recording.application.pk %}">{{ recording.application.job_description.company|default:"" }} {{ recording.application.job_description.title }}</a></strong>
+    </span>
+    {% endif %}
+    {% if recording.meeting_url %}<span><a href="{{ recording.meeting_url }}" target="_blank" rel="noopener noreferrer">Meeting link &#8599;</a></span>{% endif %}
+  </div>
+  {% if recording.consent_note %}
+  <div style="margin-top:10px;font-size:13px;color:var(--text-muted);">Consent note: {{ recording.consent_note }}</div>
+  {% endif %}
+
+  <div id="status-box" data-status-url="{% url 'interview_status' recording.pk %}"
+       data-status="{{ recording.status }}" {% if recording.in_progress and not recording.is_stale %}data-poll="1"{% endif %}
+       style="margin-top:14px;">
+    {% if recording.status == 'recording' and recording.is_stale %}
+      <div class="alert alert-warning">
+        This recording stopped sending audio — the tab was probably closed or the computer went to sleep.
+        The audio received so far is safe.
+        <form method="post" action="{% url 'interview_recover' recording.pk %}" style="margin-top:8px;">
+          {% csrf_token %}<button class="btn btn-primary btn-sm">Finish with the audio received</button>
+        </form>
+      </div>
+    {% elif recording.status == 'recording' %}
+      <div class="alert alert-info">Recording in progress… this page updates when it is saved.</div>
+    {% elif recording.status == 'queued' %}
+      <div class="alert alert-info" data-role="note">Waiting for the transcription worker to pick this up.</div>
+    {% elif recording.status == 'transcribing' %}
+      <div data-role="note" style="font-size:14px;">Transcribing locally — <span data-role="percent">{{ recording.progress }}</span>%</div>
+      <div class="progress"><div data-role="bar" style="width:{{ recording.progress }}%;"></div></div>
+    {% elif recording.status == 'failed' %}
+      <div class="alert alert-error">{{ recording.error|default:"Transcription failed." }}</div>
+      {% if tracks %}
+      <form method="post" action="{% url 'interview_retranscribe' recording.pk %}">
+        {% csrf_token %}<button class="btn btn-primary btn-sm">Retry transcription</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if tracks %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#127911;</span> Audio</div>
+  {% for track in tracks %}
+  <div class="player">
+    <div style="font-size:13px;color:var(--text-muted);">{{ track.speaker|speaker_name }}</div>
+    <audio controls preload="none" data-track="{{ track.speaker }}" src="{% url 'interview_audio' recording.pk track.speaker %}"></audio>
+  </div>
+  {% endfor %}
+  {% if tracks|length > 1 %}<div class="form-help">Clicking a time in the transcript plays both tracks together.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if recording.status == 'ready' %}
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span><span class="title-icon">&#128196;</span> Transcript</span>
+    <span style="display:flex;gap:8px;align-items:center;">
+      <input type="search" id="transcript-search" class="form-control" placeholder="Search…" style="width:180px;padding:5px 10px;">
+      <form method="post" action="{% url 'interview_retranscribe' recording.pk %}" onsubmit="return confirm('Transcribe again? The current transcript will be replaced.');">
+        {% csrf_token %}<button class="btn btn-secondary btn-sm">Redo</button>
+      </form>
+    </span>
+  </div>
+  {% if recording.transcript %}
+  <div id="transcript">
+    {% for seg in recording.transcript %}
+    <div class="seg" data-start="{{ seg.start }}" data-end="{{ seg.end }}">
+      <button type="button" class="ts" title="Play from here">{{ seg.start|clock }}</button>
+      <span class="who who-{{ seg.speaker }}">{{ seg.speaker|speaker_name }}</span>
+      <span class="txt">{{ seg.text }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state"><p>No speech was detected in this recording.</p></div>
+  {% endif %}
+</div>
+
+{% if stats.speakers %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128202;</span> Conversation stats</div>
+  {% if you_share is not None %}
+  <div style="font-size:13px;">Talk time</div>
+  <div class="share-bar" title="You {{ you_share }}%">
+    <div style="width:{{ you_share }}%;background:var(--success);"></div>
+    <div style="flex:1;background:var(--info);"></div>
+  </div>
+  <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
+    <span style="color:var(--success);">You {{ you_share }}%</span> · <span style="color:var(--info);">Them {{ them_share }}%</span>
+  </div>
+  {% endif %}
+  <div class="stat-grid">
+    {% for who, s in stats.speakers.items %}
+    <div class="box"><div class="n">{{ s.seconds|clock }}</div><div class="l">{{ who|speaker_name }} speaking · {{ s.words }} words · longest turn {{ s.longest_turn_seconds|clock }}</div></div>
+    {% endfor %}
+    {% if stats.you_words_per_minute %}
+    <div class="box"><div class="n">{{ stats.you_words_per_minute }}</div><div class="l">Your words per minute</div></div>
+    {% endif %}
+    <div class="box"><div class="n">{{ stats.filler_total }}</div><div class="l">Filler words{% if stats.fillers_are_yours %} (yours){% endif %}</div></div>
+  </div>
+  {% if fillers %}
+  <div style="margin-bottom:16px;">
+    {% for name, count in fillers %}<span class="badge badge-gray" style="margin:0 6px 6px 0;">{{ name }} × {{ count }}</span>{% endfor %}
+  </div>
+  {% endif %}
+  {% if stats.questions %}
+  <div style="font-size:13px;margin-bottom:6px;">Questions {% if stats.speakers.them %}they{% else %}asked in the recording{% endif %} asked</div>
+  <ul class="q-list">
+    {% for q in stats.questions %}
+    <li><button type="button" class="seg-link" data-start="{{ q.start }}" style="background:none;border:none;color:var(--accent);cursor:pointer;padding:0;margin-right:8px;font-size:13px;">{{ q.start|clock }}</button>{{ q.text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span><span class="title-icon">&#10024;</span> AI analysis</span>
+    <span class="badge badge-gray">Coming soon</span>
+  </div>
+  <p style="font-size:14px;color:var(--text-muted);margin-bottom:8px;">
+    A later version will read this transcript, alongside the job description and the resume you submitted, to produce:
+  </p>
+  <ul class="planned">
+    {% for item in planned_sections %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <details>
+    <summary style="cursor:pointer;font-weight:500;">Details &amp; settings</summary>
+    <form method="post" action="{% url 'interview_update' recording.pk %}" style="margin-top:14px;">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="e-title">Title</label>
+        <input type="text" id="e-title" name="title" class="form-control" maxlength="200" value="{{ recording.title }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="e-app">Application</label>
+        <select id="e-app" name="application" class="form-control">
+          <option value="">— Not linked —</option>
+          {% for app in applications %}
+          <option value="{{ app.pk }}" {% if recording.application_id == app.pk %}selected{% endif %}>
+            {{ app.job_description.company|default:"(no company)" }} — {{ app.job_description.title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="e-url">Meeting link</label>
+        <input type="url" id="e-url" name="meeting_url" class="form-control" maxlength="500" value="{{ recording.meeting_url }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="e-note">Consent note</label>
+        <input type="text" id="e-note" name="consent_note" class="form-control" maxlength="2000" value="{{ recording.consent_note }}">
+      </div>
+      <button class="btn btn-primary btn-sm">Save</button>
+    </form>
+    <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+    <form method="post" action="{% url 'interview_delete' recording.pk %}"
+          onsubmit="return confirm('Delete this recording, its audio and its transcript? This cannot be undone.');">
+      {% csrf_token %}
+      <button class="btn btn-danger btn-sm">Delete recording &amp; audio</button>
+    </form>
+  </details>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'interviews/detail.js' %}"></script>
+{% endblock %}

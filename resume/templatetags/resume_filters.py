@@ -1,7 +1,23 @@
 from django import template
+from django.utils.safestring import mark_safe
 from decimal import Decimal, InvalidOperation
 
+from resume.services.jd_html import render_job_description
+from resume.services.resume_render import render_resume_html
+
 register = template.Library()
+
+
+@register.filter
+def render_jd(content):
+    """Job description text or HTML as sanitized, formatted HTML (headings, lists, paragraphs)."""
+    return render_job_description(content)
+
+
+@register.filter
+def render_resume(content):
+    """Renders tailored-resume markdown content into readable HTML (no LLM involved)."""
+    return mark_safe(render_resume_html(content))
 
 
 @register.filter
@@ -63,3 +79,10 @@ def intcomma(value):
         return f'{int(value):,}'
     except (TypeError, ValueError):
         return value
+
+
+@register.filter
+def hybrid_fit(job_description):
+    """Blended deterministic-coverage + model fit verdict for a JobDescription (see hybrid_fit.py)."""
+    from resume.services.hybrid_fit import hybrid_fit_for
+    return hybrid_fit_for(job_description)

@@ -1,0 +1,72 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Upload interview — QuickResume{% endblock %}
+{% block page_title %}Upload a recording{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'interview_list' %}" class="btn btn-secondary btn-sm">&larr; Interviews</a>
+<a href="{% url 'interview_record' %}" class="btn btn-secondary btn-sm">Record instead</a>
+{% endblock %}
+
+{% block content %}
+{% include "interviews/_engine_alert.html" %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+  <div class="alert alert-error" style="margin-bottom:16px;">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#128221;</span> Interview details</div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
+      {{ form.title }}
+      {{ form.title.errors }}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.application.id_for_label }}">Application <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+      {{ form.application }}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.meeting_url.id_for_label }}">Meeting link <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+      {{ form.meeting_url }}
+      {{ form.meeting_url.errors }}
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer;">
+        {{ form.consent_confirmed }}
+        <span>I'm allowed to record this conversation.
+          <span style="color:var(--text-muted);display:block;font-size:12px;">
+            Recording laws differ by place — some require everyone's consent — and some employers' interview terms forbid it.
+          </span></span>
+      </label>
+      {{ form.consent_confirmed.errors }}
+      <div style="margin-top:8px;">{{ form.consent_note }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#127911;</span> Audio</div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.audio_mixed.id_for_label }}">One file with everyone in it</label>
+      {{ form.audio_mixed }}
+      {{ form.audio_mixed.errors }}
+      <div class="form-help">Any recording of the call: m4a, mp3, wav, webm, mp4, mov… Speakers aren't labelled, but the transcript and question list still work.</div>
+    </div>
+    <div style="text-align:center;color:var(--text-muted);font-size:12px;margin:4px 0 14px;">— or, for “You” and “Them” labels —</div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.audio_them.id_for_label }}">Their audio</label>
+      {{ form.audio_them }}
+      {{ form.audio_them.errors }}
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="{{ form.audio_you.id_for_label }}">Your microphone</label>
+      {{ form.audio_you }}
+      {{ form.audio_you.errors }}
+      <div class="form-help">Separate tracks from a recorder that saves them apart (OBS can). Files are kept on your server and transcribed locally.</div>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary btn-lg">Upload &amp; transcribe</button>
+</form>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Candidate Profile — QuickResume{% endblock %}
+{% block page_title %}Ideal Candidate Profile{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'analysis_run_list' %}" class="btn btn-secondary btn-sm">&larr; Resume Alignment</a>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128202;</span> Analyze Your Job Description Corpus</div>
+  <div class="form-help" style="margin-bottom:12px;">
+    Reads across all {{ jd_count }} job description{{ jd_count|pluralize }} you've saved and reports the
+    skills, tools, qualifications, and phrasing that recur — an "ideal candidate" profile for this batch,
+    to inform how you update your master resume(s). This is a read-only report; nothing on your resumes
+    changes automatically.
+  </div>
+
+  {% if not jd_count %}
+  <div class="alert alert-warning">
+    You don't have any saved job descriptions yet.
+    <a href="{% url 'job_description_create' %}">Add some</a> before running this analysis.
+  </div>
+  {% else %}
+  <form method="post" action="{% url 'analysis_candidate_profile_new' %}" id="candidate-profile-form">
+    {% csrf_token %}
+
+    <div class="form-group">
+      <label class="form-label">Include Job Descriptions In Category</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 12px;background:var(--bg);border-radius:6px;">
+        {% for c in category_rows %}
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;">
+          <input type="checkbox" name="category" value="{{ c.value }}" checked>
+          {{ c.label }} <span style="color:var(--text-muted);">({{ c.count }})</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-help">
+        Categories are inferred automatically when a job description is added. "Unclassified" means
+        no utility model was configured (or inference hasn't run) for that JD yet — see
+        <a href="{% url 'settings' %}">Settings</a>.
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="model_id">AI Model</label>
+      <input type="text" name="model_id" id="model_id" class="form-control" value="{{ default_model }}"
+             placeholder="e.g. anthropic/claude-opus-4">
+      <div class="form-help">
+        Defaults to your Primary Model from <a href="{% url 'settings' %}">Settings</a>.
+        {% if jd_count > included_jd_count %}
+        Includes at most your {{ included_jd_count }} most recent matching job descriptions (of
+        {{ jd_count }} saved) — this analysis is capped to keep the prompt a reasonable size.
+        {% endif %}
+        This can take a minute or two.
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">&#10024; Run Candidate Profile</button>
+    <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
+      &#8987; Analyzing your selected job descriptions&hellip; this can take a minute or two.
+    </div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">Past Runs</div>
+  {% if runs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>JDs Included</th><th>Status</th><th>Model</th><th>Created</th></tr>
+      </thead>
+      <tbody>
+        {% for run in runs %}
+        <tr>
+          <td><a href="{% url 'analysis_candidate_profile_detail' run.pk %}">{{ run.job_description_count }} JDs</a></td>
+          <td>
+            {% if run.status == 'completed' %}
+            <span class="badge badge-green">Completed</span>
+            {% elif run.status == 'failed' %}
+            <span class="badge badge-red">Failed</span>
+            {% else %}
+            <span class="badge badge-blue">Generating</span>
+            {% endif %}
+          </td>
+          <td><code>{{ run.model_id|default:"—" }}</code></td>
+          <td>{{ run.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128202;</div>
+    <h3>No candidate profile runs yet</h3>
+    <p>Run one above to see the patterns across your saved job descriptions.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('candidate-profile-form')?.addEventListener('submit', function() {
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Analyzing...';
+    document.getElementById('loading-msg').style.display = 'block';
+  });
+</script>
+{% endblock %}

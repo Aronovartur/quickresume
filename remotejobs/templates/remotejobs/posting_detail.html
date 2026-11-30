@@ -1,0 +1,106 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{{ posting.title }} — Remote Jobs{% endblock %}
+{% block page_title %}{{ posting.title }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'remotejobs_posting_list' %}" class="btn btn-secondary btn-sm">&larr; Remote Jobs</a>
+  <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer"
+     class="btn btn-secondary btn-sm">&#8599; View on Remotive</a>
+  <form method="post" action="{% url 'remotejobs_posting_import' posting.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-sm">&#10024; Import &amp; Tailor</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#127757;</span> Posting details
+    <span class="badge badge-blue" style="margin-left:8px;">Remotive</span>
+    {% if not posting.is_active %}
+      <span class="badge badge-red" style="margin-left:4px;">no longer listed</span>
+    {% endif %}
+    {% if posting.job_type %}
+      <span class="badge badge-yellow" style="margin-left:4px;">{{ posting.job_type }}</span>
+    {% endif %}
+    {% if posting.fed_to_quickresume %}
+      <span class="badge badge-gray" style="margin-left:4px;">imported</span>
+    {% else %}
+      <span class="badge badge-green" style="margin-left:4px;">not yet imported</span>
+    {% endif %}
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><th style="width:220px;">Company</th><td>{{ posting.company_name|default:"—" }}</td></tr>
+        {% if posting.category %}<tr><th>Category</th><td>{{ posting.category }}</td></tr>{% endif %}
+        {% if posting.job_type %}<tr><th>Job type</th><td>{{ posting.job_type }}</td></tr>{% endif %}
+        <tr><th>Candidate location</th><td>{{ posting.candidate_required_location|default:"—" }}</td></tr>
+        <tr><th>Salary</th><td>{{ posting.salary_raw|default:"—" }}</td></tr>
+        {% if posting.tags %}<tr><th>Tags</th><td>{{ posting.tags|join:", " }}</td></tr>{% endif %}
+        {% if posting.published_at %}<tr><th>Posted on</th><td>{{ posting.published_at|date:"M j, Y" }}</td></tr>{% endif %}
+        <tr><th>Source</th><td>
+          <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer">Remotive</a>
+          / <code>{{ posting.external_id }}</code>
+        </td></tr>
+        <tr><th>Collected</th><td>{{ posting.scraped_at|date:"M j, Y, P" }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if master %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#127919;</span> Fit to {{ master.name }}</div>
+  <p>
+    {% if posting.match and posting.match.total_terms %}
+      <span class="badge {% if posting.match.percent >= 60 %}badge-green{% elif posting.match.percent >= 35 %}badge-yellow{% else %}badge-gray{% endif %}">{{ posting.match.percent }}%</span>
+      keyword coverage &mdash; {{ posting.match.matched_count }} of {{ posting.match.total_terms }} key terms in the posting appear in your resume.
+    {% else %}
+      <span style="color:var(--text-muted);">Not scored.</span>
+    {% endif %}
+  </p>
+  {% if fit_model %}
+  <div style="margin-top:12px;">
+    {% if posting.assessment %}
+      <p>
+        <strong>Reader:</strong>
+        <span class="badge {% if posting.assessment.fit_level == 'strong' %}badge-green{% elif posting.assessment.fit_level == 'moderate' %}badge-yellow{% else %}badge-gray{% endif %}">{{ posting.assessment.get_fit_level_display }}</span>
+        <span class="form-help">by {{ posting.assessment.model_used }}, once; it is not refreshed</span>
+      </p>
+      {% if posting.assessment.critical_gap %}<p><strong>Biggest gap:</strong> {{ posting.assessment.critical_gap }}</p>{% endif %}
+    {% endif %}
+    {% if not posting.assessment and not posting.fed_to_quickresume and posting.description %}
+    <form method="post" action="{% url 'remotejobs_posting_assess' posting.pk %}" style="margin-top:8px;">
+      {% csrf_token %}
+      <input type="hidden" name="resume" value="{{ master.pk }}">
+      <button type="submit" class="btn btn-secondary btn-sm">Assess with {{ fit_model }}</button>
+      <span class="form-help">One call; each posting is read once.</span>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="form-help" style="margin-top:8px;">
+    <strong>Model fit reading is off.</strong> Set a Govt Fit Scoring Model in
+    <a href="{% url 'settings' %}">Settings</a> to get a model's read and the biggest gap.
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Description</div>
+  {% if posting.description %}
+    <div style="white-space:pre-wrap;line-height:1.6;">{{ posting.description }}</div>
+  {% else %}
+    <div class="empty-state">
+      <p>This posting has no description body. Open it on Remotive to read it in full.</p>
+    </div>
+  {% endif %}
+  <p class="form-help" style="margin-top:16px;">
+    Source: <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer">this job on Remotive</a>.
+  </p>
+</div>
+{% endblock %}

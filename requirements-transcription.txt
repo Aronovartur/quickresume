@@ -1,0 +1,8 @@
+# Local speech-to-text for the Interviews feature. Optional: without it recordings are
+# still captured and stored, and wait in the queue until this is installed.
+# Installed in the local Docker image. Pulls in CTranslate2, onnxruntime and PyAV (which
+# bundles ffmpeg) — a few hundred MB.
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 passes av.open(metadata_errors=...), which PyAV 19 no longer accepts,
+# and its own requirement leaves PyAV unbounded — so pin the last version that works.
+av==15.1.0

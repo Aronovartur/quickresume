@@ -1,0 +1,256 @@
+{% extends "resume/base.html" %}
+{% load tz %}
+
+{% block title %}Government JDs — QuickResume{% endblock %}
+{% block page_title %}Government JDs{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'background_work' %}#govjobs" class="btn btn-secondary btn-sm">&#9201; Refresh in background</a>
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&#128203; My Job Descriptions</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#127963;</span> Government Job Postings
+    <span class="badge badge-gray" style="margin-left:8px;">{{ total_count }} total</span>
+    {% if new_count %}<span class="badge badge-green" style="margin-left:4px;">{{ new_count }} not yet imported</span>{% endif %}
+  </div>
+
+  <p class="form-help" style="margin-bottom:14px;">
+    Collected from the Ontario and federal job boards. These are separate from your own clipped
+    job descriptions — import one to make a private copy you can tailor a resume against.
+  </p>
+
+  <form method="get" class="form-group" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+    <div style="flex:1 1 240px;">
+      <label class="form-label" for="q">Search</label>
+      <input class="form-control" type="search" id="q" name="q" value="{{ query }}"
+             placeholder="Title, ministry, division or city">
+    </div>
+    <div style="flex:0 1 220px;">
+      <label class="form-label" for="source">Source</label>
+      <select class="form-control" id="source" name="source">
+        <option value="">All sources ({{ total_count }})</option>
+        {% for value, label in source_choices %}
+          <option value="{{ value }}" {% if source == value %}selected{% endif %}>
+            {{ label }}{% if value == 'gojobs_on' %} ({{ ontario_count }}){% else %} ({{ federal_count }}){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex:0 1 150px;">
+      <label class="form-label" for="state">On the board</label>
+      <select class="form-control" id="state" name="state">
+        <option value="">Any</option>
+        <option value="open" {% if state == 'open' %}selected{% endif %}>Open ({{ open_count }})</option>
+        <option value="closed" {% if state == 'closed' %}selected{% endif %}>Closed ({{ closed_count }})</option>
+      </select>
+    </div>
+    <div style="flex:0 1 170px;">
+      <label class="form-label" for="kind">Kind</label>
+      <select class="form-control" id="kind" name="kind">
+        <option value="">Any</option>
+        {% for value, label in listing_type_choices %}
+          <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex:0 1 170px;">
+      <label class="form-label" for="status">Status</label>
+      <select class="form-control" id="status" name="status">
+        <option value="">Any</option>
+        <option value="new" {% if status == 'new' %}selected{% endif %}>Not yet imported</option>
+        <option value="imported" {% if status == 'imported' %}selected{% endif %}>Imported</option>
+      </select>
+    </div>
+    {% if master %}
+    <div style="flex:0 1 200px;">
+      <label class="form-label" for="sort">Sort</label>
+      <select class="form-control" id="sort" name="sort">
+        <option value="">Newest first</option>
+        <option value="fit" {% if sort == 'fit' %}selected{% endif %}>Best fit to my resume</option>
+        <option value="meaning" {% if sort == 'meaning' %}selected{% endif %}>Closest in meaning (local Ollama)</option>
+      </select>
+    </div>
+    {% if masters|length > 1 %}
+    <div style="flex:0 1 180px;">
+      <label class="form-label" for="resume">Resume</label>
+      <select class="form-control" id="resume" name="resume">
+        {% for m in masters %}
+          <option value="{{ m.pk }}" {% if master.pk == m.pk %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% endif %}
+    <div style="display:flex;gap:6px;">
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      {% if query or source or status or sort %}
+        <a href="{% url 'govjobs_posting_list' %}" class="btn btn-secondary btn-sm">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if master %}
+  <p class="form-help" style="margin-bottom:12px;">
+    {% if semantic %}
+      Sorted by meaning: how close each posting is to <strong>{{ master.name }}</strong>, using your local Ollama embeddings.
+      {{ unscored }} posting{{ unscored|pluralize }} not embedded yet{% if unscored %} &mdash; run <code>manage.py score_postings --embed</code>{% endif %}.
+    {% else %}
+      Fit is the share of each posting's key terms that <strong>{{ master.name }}</strong> already covers &mdash; free, no model call,
+      and a sort order rather than a verdict on fit.
+      {% if unscored %}{{ unscored }} not scored yet &mdash; reload to continue.{% endif %}
+    {% endif %}
+    {% if semantic_error %}<span style="color:var(--danger, #c0392b);">Couldn't sort by meaning: {{ semantic_error }}</span>{% endif %}
+    {% if ranked_capped %}Ranking covers the {{ max_ranked }} newest matches only; narrow the filters to see the rest.{% endif %}
+  </p>
+  {% endif %}
+
+  {% if govt_model_missing %}
+  <p class="form-help" style="margin-bottom:12px;" id="govt-fit-off">
+    <strong>Model fit reading is off.</strong> Set a <strong>Govt Fit Scoring Model</strong> in
+    <a href="{% url 'settings' %}">Settings</a> to enable the Reader column and the Assess button.
+    The keyword Fit above works without it.
+  </p>
+  {% endif %}
+
+  {% if postings %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          {% if master %}<th>{% if semantic %}Similarity{% else %}Fit{% endif %}</th>{% endif %}
+          {% if govt_model and master %}<th title="Read by {{ govt_model }}">Reader</th>{% endif %}
+          <th>Source</th>
+          <th>Organization</th>
+          <th>Location</th>
+          <th>Salary</th>
+          <th>Closes</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for posting in postings %}
+        <tr>
+          <td>
+            <a href="{% url 'govjobs_posting_detail' posting.pk %}"><strong>{{ posting.title }}</strong></a>
+            {% if not posting.is_active %}
+              <span class="badge badge-red" style="margin-left:6px;">closed</span>
+            {% endif %}
+            {% if posting.listing_type != 'regular' %}
+              <span class="badge badge-yellow" style="margin-left:6px;">{{ posting.get_listing_type_display }}</span>
+            {% endif %}
+            {% if posting.fed_to_quickresume %}
+              <span class="badge badge-gray" style="margin-left:6px;">imported</span>
+            {% endif %}
+          </td>
+          {% if master %}
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if semantic %}
+              {% if posting.similarity is not None %}{{ posting.similarity|floatformat:2 }}{% else %}<span style="color:var(--text-muted);">&mdash;</span>{% endif %}
+            {% elif posting.match and posting.match.total_terms %}
+              <span class="badge {% if posting.match.percent >= 60 %}badge-green{% elif posting.match.percent >= 35 %}badge-yellow{% else %}badge-gray{% endif %}"
+                    title="{{ posting.match.matched_count }} of {{ posting.match.total_terms }} key terms covered">{{ posting.match.percent }}%</span>
+              <span style="color:var(--text-muted);">{{ posting.match.matched_count }}/{{ posting.match.total_terms }}</span>
+            {% elif posting.text_pending %}
+              <span style="color:var(--text-muted);" title="The employer's posting text has not been fetched yet">&mdash;</span>
+            {% else %}
+              <span style="color:var(--text-muted);">&mdash;</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          {% if govt_model and master %}
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if posting.assessment %}
+              <span class="badge {% if posting.assessment.fit_level == 'strong' %}badge-green{% elif posting.assessment.fit_level == 'moderate' %}badge-yellow{% else %}badge-gray{% endif %}"
+                    title="{{ posting.assessment.critical_gap }}">{{ posting.assessment.get_fit_level_display }}</span>
+            {% elif posting.fed_to_quickresume %}
+              <span style="color:var(--text-muted);" title="Already imported; its application has its own fit assessment">&mdash;</span>
+            {% elif posting.text_pending %}
+              <span style="color:var(--text-muted);" title="The employer's posting text has not been fetched yet">&mdash;</span>
+            {% else %}
+              <form method="post" action="{% url 'govjobs_posting_assess' posting.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input type="hidden" name="resume" value="{{ master.pk }}">
+                <button type="submit" class="btn btn-secondary btn-sm" title="One call to {{ govt_model }}; each posting is read once">Assess</button>
+              </form>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td>
+            {% if posting.source == 'gojobs_on' %}
+              <span class="badge badge-blue">Ontario</span>
+            {% else %}
+              <span class="badge badge-purple">Federal</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ posting.department_or_ministry|default:"—" }}
+            {% if posting.division %}<div style="color:var(--text-muted);font-size:12px;">{{ posting.division }}</div>{% endif %}
+          </td>
+          <td style="font-size:13px;">
+            {{ posting.city|default:"—" }}
+            {% if posting.region %}<div style="color:var(--text-muted);font-size:12px;">{{ posting.region }}</div>{% endif %}
+          </td>
+          <td style="font-size:13px;">{{ posting.salary_raw|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {# Use the source zone when retained, with the legacy Eastern fallback. #}
+            {% if posting.apply_by %}
+              {% timezone posting.deadline_metadata.normalized_timezone|default:"America/Toronto" %}{{ posting.apply_by|date:"M j, Y" }}{% endtimezone %}
+            {% else %}—{% endif %}
+          </td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <form method="post" action="{% url 'govjobs_posting_import' posting.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">&#10024; Import &amp; Tailor</button>
+            </form>
+            {% if posting.source_url %}
+              <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer"
+                 class="btn btn-secondary btn-sm">&#8599; Posting</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-secondary btn-sm"
+         href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">&larr; Previous</a>
+    {% endif %}
+    <span style="color:var(--text-muted);font-size:13px;">
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      ({{ page_obj.paginator.count }} matching)
+    </span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-secondary btn-sm"
+         href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">Next &rarr;</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#127963;</div>
+    {% if query or source or status %}
+      <h3>No postings match those filters</h3>
+      <p>Try a broader search or clear the filters.</p>
+      <br>
+      <a href="{% url 'govjobs_posting_list' %}" class="btn btn-primary">Clear filters</a>
+    {% else %}
+      <h3>No government postings yet</h3>
+      <p>
+        Run <code>manage.py scrape_gc_jobs</code> for federal postings, or browse
+        gojobs.gov.on.ca with the QuickResume extension installed to capture Ontario ones.
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

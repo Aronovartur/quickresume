@@ -1,0 +1,24 @@
+{% extends "resume/base.html" %}
+{% block title %}Proof Coverage — QuickResume{% endblock %}
+{% block page_title %}Proof coverage: {{ jd.title }}{% if jd.company %} · {{ jd.company }}{% endif %}{% endblock %}
+{% block content %}
+<div class="card">
+  <p>These are the terms this posting leans on most. Each should be backed by one real sentence from your experience: a verb, a scope and a result (for example, "ran weekly check-ins for a team of six support reps for two years"). Matching is by keyword against your saved evidence, so it shows where you have a sentence, not whether the sentence is good.</p>
+  {% if coverage.total %}
+  <p><strong>{{ coverage.covered }} of {{ coverage.total }}</strong> key terms have saved evidence{% if not coverage.evidence_count %} (your evidence library is empty){% endif %}.</p>
+  {% else %}
+  <p>No key terms could be extracted from this posting.</p>
+  {% endif %}
+</div>
+{% for row in coverage.rows %}
+<div class="card">
+  <h3>{{ row.term }} {% if row.in_requirements %}<small>· listed under requirements</small>{% endif %}</h3>
+  {% for item in row.evidence %}
+    <p style="white-space:pre-wrap"><strong>{{ item.title }}</strong> — {{ item.statement }}</p>
+  {% empty %}
+    <p>No proof yet. <a href="{% url 'evidence_library' %}">Add a sentence</a> only if it is true and you can state the scope and result.</p>
+  {% endfor %}
+</div>
+{% endfor %}
+<p><a href="{% url 'job_description_list' %}">Back to job descriptions</a> · <a href="{% url 'evidence_library' %}">Evidence library</a></p>
+{% endblock %}

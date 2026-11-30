@@ -1,0 +1,35 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Import Results — QuickResume{% endblock %}
+{% block page_title %}Import Results{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&larr; Job Descriptions</a>
+  <a href="{% url 'job_description_bulk_import' %}" class="btn btn-secondary btn-sm">Import more</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128229;</span> Bulk Import Results</div>
+
+  <div class="stats-grid" style="margin-bottom:20px;">
+    <div class="stat-card"><div class="stat-label">Imported</div><div class="stat-value">{{ stats.created|length }}</div></div>
+    <div class="stat-card"><div class="stat-label">Duplicates skipped</div><div class="stat-value">{{ stats.skipped_duplicates }}</div></div>
+    <div class="stat-card"><div class="stat-label">Errors</div><div class="stat-value">{{ stats.errors|length }}</div></div>
+  </div>
+
+  {% if stats.errors %}
+  <div class="section-title">Errors</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Row</th><th>Job</th><th>Error</th></tr></thead>
+      <tbody>
+        {% for row_num, label, message in stats.errors %}
+        <tr><td>{{ row_num }}</td><td>{{ label }}</td><td style="color:var(--danger);">{{ message }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

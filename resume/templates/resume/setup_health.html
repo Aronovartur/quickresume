@@ -1,0 +1,48 @@
+{% extends "resume/base.html" %}
+{% block title %}Setup &amp; Health — QuickResume{% endblock %}
+{% block page_title %}Setup &amp; Health{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">Your first tailored resume · {{ completed }} / {{ steps|length }} ready</div>
+  <p>These steps reflect your own saved data. A configured model still needs a connection check, and a finished PDF still needs your review.</p>
+  {% for step in steps %}
+  <div style="padding:18px 0;border-bottom:1px solid var(--border);">
+    <strong>{{ forloop.counter }}. {{ step.title }}</strong>
+    <span class="badge {% if step.done %}badge-green{% else %}badge-gray{% endif %}">{% if step.done %}Ready{% else %}Action needed{% endif %}</span>
+    {% if step.is_next %}<span class="badge badge-blue">Next</span>{% endif %}
+    <p class="form-help">{{ step.why }}</p>
+    <p class="form-help">{{ step.detail }}</p>
+    <a class="btn {% if step.is_next %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ step.url }}">{{ step.action }}</a>
+  </div>
+  {% endfor %}
+  <form method="post" style="margin-top:16px;">{% csrf_token %}
+    {% if dismissed %}<button class="btn btn-secondary btn-sm" name="action" value="restore">Show the guide on the dashboard again</button>
+    {% else %}<button class="btn btn-secondary btn-sm" name="action" value="dismiss">Hide the guide from the dashboard</button>{% endif %}
+  </form>
+</div>
+<div class="card" style="margin-top:24px;">
+  <div class="card-title">Provider connection</div>
+  <p>Primary model: <strong>{{ configuration.model|default:"Not selected" }}</strong> · {{ configuration.provider }}</p>
+  <p class="form-help">Checks use your saved settings and any server defaults from the app server, not from your browser. They do not send resumes or job descriptions, generate content, or incur model-generation charges. Batch checks use Batch Model, falling back to Primary Model.</p>
+  {% if provider_result %}<div class="alert {% if provider_result.ok %}alert-success{% else %}alert-warning{% endif %}"><strong>{{ provider_result.target }}: {{ provider_result.model|default:"No model" }}</strong><p>{{ provider_result.message }}</p></div>{% endif %}
+  <form method="post" style="display:flex;gap:12px;">{% csrf_token %}
+    <button class="btn btn-primary" name="target" value="primary">Check primary connection</button>
+    <button class="btn btn-secondary" name="target" value="batch">Check batch connection</button>
+  </form>
+  <p class="form-help">For Ollama running on your computer with Docker Desktop, set the server address to <code>http://host.docker.internal:11434</code>. Inside a container, <code>localhost</code> refers to that container. Install a local model on the Ollama host before selecting it.</p>
+</div>
+<div class="card" style="margin-top:24px;">
+  <div class="card-title">Recovery watchdog · {{ watchdog.status|capfirst }}</div>
+  <p>{{ watchdog.message }}</p>
+  {% if watchdog.seen_at %}<p class="form-help">Last observed pass: {{ watchdog.seen_at|date:"M j, Y H:i:s" }} ({{ watchdog.seen_at|timesince }} ago).</p>{% endif %}
+  <p class="form-help">A recent heartbeat confirms a watchdog pass, not that every worker or provider is healthy. Missing or stale heartbeats do not prove a model request stopped; check Background Work before retrying.</p>
+  <p>If running the server manually, start <code>python manage.py recover_workers --watch</code> in a separate process with the same database and media configuration. After an upgrade, run migrations before starting workers.</p>
+  <p>The supplied runtime script, Docker configurations, and deployment script start this process for you. For Docker, rebuild/recreate the service after code changes. A one-time recovery command does not count as a continuously running watchdog.</p>
+  <a class="btn btn-secondary" href="{% url 'background_work' %}">Background Work</a>
+</div>
+<div class="card" style="margin-top:24px;">
+  <div class="card-title">Manual jobs and schedules</div>
+  <p><a href="{% url 'surveillance_cron_dashboard' %}">Manual Jobs</a> starts one run when you click Start. It does not create a schedule. Deployment-managed cron or systemd jobs are configured outside this page; this app does not verify those schedules.</p>
+  <p>The recovery watchdog wakes existing queued work and recovers expired workers. It does not schedule recurring scraping or Gmail scans.</p>
+</div>
+{% endblock %}

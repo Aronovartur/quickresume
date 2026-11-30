@@ -1,0 +1,30 @@
+{% extends "resume/base.html" %}
+{% block title %}Saved Generation Results — QuickResume{% endblock %}
+{% block page_title %}Saved Generation Results{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">Recover a saved model response</div>
+  <p>Finish saved results after an interruption without another model request. This creates any missing resume and initial PDF, and runs local ATS checks. It does not rerun model QA or change later edits.</p>
+  <p class="form-help">A missing response does not prove that the provider did no work or charged nothing. Interrupted QA is not automatically repeated. Download the saved inputs and response to inspect them before deciding to generate again.</p>
+  <a class="btn btn-secondary btn-sm" href="{% url 'background_work' %}">Background Work</a>
+  {% for item in page %}
+  <div style="padding:20px 0;border-bottom:1px solid var(--border);">
+    <a href="{% url 'application_detail' item.application_id %}">{{ item.application.job_description }}</a>
+    <p class="form-help">{{ item.model_id }} · {{ item.created_at|date:"M j, Y H:i" }} · Attempt {{ item.pk }}</p>
+    {% if item.artifact_id %}<span class="badge badge-green">Initial PDF saved</span>
+    {% elif item.response_saved_at %}<span class="badge badge-blue">Response saved</span>
+    {% else %}<span class="badge badge-gray">No saved response</span>{% endif %}
+    {% if item.output_id %}<a class="btn btn-secondary btn-sm" href="{% url 'tailored_resume_detail' item.output_id %}">View resume</a>{% endif %}
+    <a class="btn btn-secondary btn-sm" href="{% url 'generation_checkpoint_download' item.pk %}">Download saved data</a>
+    {% if item.can_finish and not item.artifact_id %}
+      <form method="post" action="{% url 'generation_checkpoint_finish' item.pk %}" style="margin-top:12px;">{% csrf_token %}<button class="btn btn-primary btn-sm">Finish saved result</button></form>
+    {% elif item.finalized_at and not item.output_id %}<p class="form-help">The original resume was deleted. Start a new generation to create another.</p>
+    {% elif not item.artifact_id and item.response_saved_at %}<p class="form-help">Wait for the current worker to finish or stop before recovering this result.</p>{% endif %}
+  </div>
+  {% empty %}<p>No generation attempts recorded yet. Older resumes remain available in resume history.</p>{% endfor %}
+  <div style="margin-top:20px;">Page {{ page.number }} of {{ page.paginator.num_pages }}
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&amp;application={{ application_filter|urlencode }}">Previous</a>{% endif %}
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}&amp;application={{ application_filter|urlencode }}">Next</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

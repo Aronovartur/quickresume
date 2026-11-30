@@ -1,0 +1,87 @@
+{% extends "resume/base.html" %}
+
+{% block title %}New Analysis — QuickResume{% endblock %}
+{% block page_title %}New Resume Alignment{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'analysis_run_list' %}" class="btn btn-secondary btn-sm">&larr; Analysis Runs</a>
+{% endblock %}
+
+{% block content %}
+
+{% if not master_resumes %}
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  You don't have any active master resumes yet.
+  <a href="{% url 'master_resume_create' %}">Create one</a> before running an analysis.
+</div>
+{% endif %}
+
+{% if not job_descriptions %}
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  You don't have any saved job descriptions yet.
+  <a href="{% url 'job_description_create' %}">Add one</a> before running an analysis.
+</div>
+{% endif %}
+
+<form method="post" id="analysis-form">
+  {% csrf_token %}
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#128269;</span> Compare Master Resume &amp; Job Description</div>
+    <div class="form-help" style="margin-bottom:12px;">
+      Proposes new bullets for gaps the JD exposes, and reworded versions of bullets you already
+      have so their language mirrors the JD more closely — nothing is changed automatically, you
+      review and accept each one.
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="master_resume_id">Master Resume</label>
+      <select name="master_resume_id" id="master_resume_id" class="form-control">
+        <option value="">— Select a master resume —</option>
+        {% for mr in master_resumes %}
+        <option value="{{ mr.pk }}">{{ mr.name }}{% if mr.target_role %} [{{ mr.get_target_role_display }}]{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="job_description_id">Job Description</label>
+      <select name="job_description_id" id="job_description_id" class="form-control">
+        <option value="">— Select a job description —</option>
+        {% for jd in job_descriptions %}
+        <option value="{{ jd.pk }}">{{ jd }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="model_id">AI Model</label>
+      <input type="text" name="model_id" id="model_id" class="form-control" value="{{ default_model }}"
+             placeholder="e.g. anthropic/claude-opus-4">
+      <div class="form-help">
+        Defaults to your Primary Model from <a href="{% url 'settings' %}">Settings</a>. This can take
+        a minute or two — the model reads the whole resume and JD before proposing anything.
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:8px;">
+    <button type="submit" class="btn btn-primary btn-lg" id="submit-btn"
+            {% if not master_resumes or not job_descriptions %}disabled{% endif %}>
+      &#10024; Run Analysis
+    </button>
+    <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
+      &#8987; Analyzing&hellip; this can take a minute or two.
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('analysis-form')?.addEventListener('submit', function() {
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Analyzing...';
+    document.getElementById('loading-msg').style.display = 'block';
+  });
+</script>
+{% endblock %}

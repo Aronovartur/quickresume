@@ -12,7 +12,7 @@
   <div class="card-title"><span class="title-icon">&#128196;</span> Import a Resume File</div>
 
   <p style="color:var(--text-muted);font-size:14px;margin-bottom:20px;">
-    Upload a <code>.docx</code> or <code>.pdf</code> file. The text will be extracted and
+    Upload one or more <code>.docx</code>, <code>.pdf</code> or <code>.md</code> files. The text will be extracted and
     pre-filled for you to review and edit before saving.
   </p>
 
@@ -34,10 +34,10 @@
   <form method="post" enctype="multipart/form-data" action="{% url 'master_resume_import' %}">
     {% csrf_token %}
     <div class="form-group">
-      <label class="form-label">Resume File</label>
-      <input type="file" name="resume_file" accept=".docx,.pdf"
+      <label class="form-label">Resume Files</label>
+      <input type="file" name="resume_file" accept=".docx,.pdf,.md,.markdown" multiple
              class="form-control" style="padding:8px;" required>
-      <div class="form-help">Accepted formats: .docx, .pdf — Maximum recommended size: 5 MB.</div>
+      <div class="form-help">Select one or many files; each becomes a master resume named after its filename. Accepted formats: .docx, .pdf, .md — Maximum recommended size: 5 MB.</div>
     </div>
     <button type="submit" class="btn btn-primary btn-lg">&#8593; Import &amp; Review</button>
   </form>

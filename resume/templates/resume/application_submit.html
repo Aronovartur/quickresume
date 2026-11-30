@@ -1,0 +1,22 @@
+{% extends "resume/base.html" %}
+{% block title %}Record submission — QuickResume{% endblock %}
+{% block page_title %}Record submission{% endblock %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <h2>{{ application.job_description }}</h2>
+  <p>Record an application you have already sent. Downloading a document does not submit an application.</p>
+  <p class="form-help">Choose the documents you actually used. Their currently saved text and available PDFs will be copied into this record. Review the selected PDF before recording it. If you used an external file or do not know the version, leave the document unselected.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.confirmation_id }}{{ form.confirmation_id.errors }}
+    {% for field in form.visible_fields %}
+    <div class="form-group" style="margin-bottom:16px;">
+      {{ field.label_tag }}{{ field }}{{ field.errors }}
+    </div>
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">Record submission</button>
+    <a class="btn btn-secondary" href="{% url 'application_detail' application.pk %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

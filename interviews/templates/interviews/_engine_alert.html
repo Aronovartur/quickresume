@@ -1,0 +1,6 @@
+{% if not engine.available %}
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  <strong>Transcription engine not installed.</strong> You can still record and upload — audio is kept and
+  will be transcribed once the engine is available. {{ engine.detail }}
+</div>
+{% endif %}

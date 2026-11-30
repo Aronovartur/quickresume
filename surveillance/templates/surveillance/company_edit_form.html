@@ -1,0 +1,87 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Edit: {{ company.name }} — QuickResume{% endblock %}
+{% block page_title %}Edit: {{ company.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:700px;">
+  <div class="card-title"><span class="title-icon">&#127970;</span> Edit: {{ company.name }}</div>
+
+  {% if company.is_locked %}
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    &#128274; This company is locked. Its URL/ATS fields below are read-only — unlock it from the
+    <a href="{% url 'surveillance_company_detail' company.pk %}">company page</a> to edit them.
+  </p>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.name.id_for_label }}">Company Name</label>
+      {{ form.name }}
+      {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.city.id_for_label }}">City</label>
+        {{ form.city }}
+        {% if form.city.errors %}<ul class="errorlist">{% for e in form.city.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.province.id_for_label }}">Province</label>
+        {{ form.province }}
+        {% if form.province.errors %}<ul class="errorlist">{% for e in form.province.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.website_url.id_for_label }}">Website URL</label>
+      {{ form.website_url }}
+      {% if form.website_url.errors %}<ul class="errorlist">{% for e in form.website_url.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.careers_url.id_for_label }}">{{ form.careers_url.label }}</label>
+      {{ form.careers_url }}
+      {% if form.careers_url.errors %}<ul class="errorlist">{% for e in form.careers_url.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.careers_url.help_text }}</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.ats_type.id_for_label }}">{{ form.ats_type.label }}</label>
+        {{ form.ats_type }}
+        <datalist id="known-ats-types">
+          {% for ats in known_ats_types %}<option value="{{ ats }}">{% endfor %}
+        </datalist>
+        {% if form.ats_type.errors %}<ul class="errorlist">{% for e in form.ats_type.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">{{ form.ats_type.help_text }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.greenhouse_token.id_for_label }}">{{ form.greenhouse_token.label }}</label>
+        {{ form.greenhouse_token }}
+        {% if form.greenhouse_token.errors %}<ul class="errorlist">{% for e in form.greenhouse_token.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-help">{{ form.greenhouse_token.help_text }}</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.scrape_instructions.id_for_label }}">{{ form.scrape_instructions.label }}</label>
+      {{ form.scrape_instructions }}
+      {% if form.scrape_instructions.errors %}<ul class="errorlist">{% for e in form.scrape_instructions.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.scrape_instructions.help_text }}</div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Save Changes</button>
+      <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

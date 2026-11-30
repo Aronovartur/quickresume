@@ -1,0 +1,42 @@
+# Single-container local mode: PostgreSQL + Django bundled into one image,
+# no accounts, no nginx. Not related to docker-compose.yml (the production
+# 3-service db/web/nginx setup) — that file is untouched by this one.
+#
+# First run:
+#   docker compose -f docker-compose.local.yml up -d --build
+# After that, start/stop it from Docker Desktop like any other container.
+#
+# `name:` is pinned so this project's volumes never collide with
+# docker-compose.yml's (Compose's default project name is just the current
+# directory's basename, which both files would otherwise share).
+name: quickresume-local
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/local.Dockerfile
+    image: quickresume-local:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Optional — Compose auto-loads a .env from this directory. Leave
+      # unset and add your OpenRouter key later from the app's own Settings
+      # page instead; nothing here requires it at startup.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - media_data:/app/media
+      - state_data:/app/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 5
+
+volumes:
+  postgres_data:
+  media_data:
+  state_data:

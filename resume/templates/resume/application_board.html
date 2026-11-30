@@ -1,0 +1,617 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Applications — QuickResume{% endblock %}
+{% block page_title %}Applications{% endblock %}
+
+{% block topbar_actions %}
+  {% if duplicate_count %}
+  <form method="post" action="{% url 'job_description_delete_duplicates' %}" style="display:inline;">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="board">
+    <button type="submit" class="btn btn-danger btn-sm"
+      onclick="return confirm('Delete {{ duplicate_count }} duplicate job description(s)? The most recent copy of each is removed and the oldest is kept. Duplicates already applied to or generating are kept. This cannot be undone.')">&#10005; Remove {{ duplicate_count }} duplicate{{ duplicate_count|pluralize }}</button>
+  </form>
+  {% endif %}
+  <a href="{% url 'job_description_create' %}" class="btn btn-primary btn-sm">&#43; Add New</a>
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+
+<style>
+  .board-toolbar {
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .board-toolbar input[type="search"].form-control {
+    max-width: 320px;
+    width: 100%;
+  }
+  /* Scroll inside the board (both axes) so the horizontal scrollbar stays on
+     screen instead of sitting below the tallest column, off to the far right. */
+  .board-columns {
+    display: flex;
+    gap: 16px;
+    overflow: auto;
+    max-height: calc(100vh - 190px);
+    min-height: 320px;
+    padding-bottom: 8px;
+    scrollbar-width: auto;
+    scrollbar-color: var(--border) transparent;
+  }
+  .board-columns::-webkit-scrollbar { width: 12px; height: 12px; }
+  .board-columns::-webkit-scrollbar-thumb {
+    background: var(--border); border-radius: 6px; border: 2px solid var(--bg);
+  }
+  .board-columns::-webkit-scrollbar-track { background: transparent; }
+  .board-view-toggle { display: inline-flex; margin-left: auto; gap: 0; }
+  .board-view-toggle .btn { border-radius: 0; }
+  .board-view-toggle .btn:first-child { border-radius: 6px 0 0 6px; }
+  .board-view-toggle .btn:last-child { border-radius: 0 6px 6px 0; }
+  .board-view-toggle .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .sankey-panel {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; overflow-x: auto;
+  }
+  .sankey-panel svg { display: block; min-width: 640px; max-width: 100%; height: auto; }
+  .sankey-label { fill: var(--text); font-size: 12px; }
+  .sankey-count { fill: var(--text-muted); font-size: 11px; }
+  .sankey-link { fill: none; opacity: .35; transition: opacity var(--transition); }
+  .sankey-link:hover { opacity: .65; }
+  .board-column {
+    flex: 0 0 260px;
+    display: flex;
+    flex-direction: column;
+  }
+  .board-column-header {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 0 4px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .board-column-body {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px;
+    min-height: 140px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .board-column-body.drag-over {
+    background: var(--bg);
+    border-color: var(--accent);
+  }
+  .board-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    cursor: grab;
+    transition: opacity var(--transition), border-color var(--transition);
+  }
+  .board-card.dragging {
+    opacity: 0.4;
+  }
+  .board-card.move-failed {
+    border-color: #e05260;
+  }
+  .board-card-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .board-card-company {
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .board-card-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .board-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .board-card-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .board-card-actions .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .board-card-actions .btn:disabled:hover {
+    background: transparent;
+  }
+  .board-card-status {
+    margin-bottom: 8px;
+  }
+  .board-card-status select.form-control {
+    width: 100%;
+    height: auto;
+    font-size: 11px;
+    padding: 4px 26px 4px 8px;
+  }
+  .board-card-manual {
+    display: flex; gap: 6px; align-items: center; font-size: 11px;
+    color: var(--text-muted); margin-bottom: 8px; cursor: pointer;
+  }
+  .flow-filter { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 12px; color: var(--text-muted); }
+  .flow-filter select.form-control { width: auto; height: auto; font-size: 12px; padding: 4px 26px 4px 8px; }
+  .board-column-empty {
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: center;
+    padding: 24px 0;
+  }
+  .insights {
+    margin-bottom: 20px;
+  }
+  .insights > summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 4px 0 10px;
+    list-style: none;
+  }
+  .insights > summary::-webkit-details-marker { display: none; }
+  .insights > summary::before {
+    content: '\25B8';
+    display: inline-block;
+    margin-right: 6px;
+    transition: transform .15s;
+  }
+  .insights[open] > summary::before { transform: rotate(90deg); }
+  .insights-body {
+    overflow-x: auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .insight-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .insight-tile {
+    flex: 1 1 140px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .insight-tile-value { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .insight-tile-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .insight-tile-sub { font-size: 11px; color: var(--text-muted); opacity: .8; }
+  .funnel-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .funnel-label { flex: 0 0 110px; color: var(--text-muted); }
+  .funnel-track {
+    flex: 1 1 auto;
+    min-width: 60px;
+    display: block;
+    background: var(--bg-hover);
+    border-radius: 3px;
+    height: 14px;
+    overflow: hidden;
+  }
+  .funnel-bar { display: block; height: 100%; border-radius: 3px; }
+  .funnel-count { flex: 0 0 84px; text-align: right; }
+  .funnel-conv { flex: 0 0 52px; text-align: right; color: var(--text-muted); }
+  .insights-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  .insights-split { display: flex; gap: 24px; flex-wrap: wrap; }
+  .insights-split > * { flex: 1 1 320px; min-width: 0; }
+  .insights-heading {
+    font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;
+  }
+  .sparkline-delta { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+</style>
+
+<details class="insights" open>
+  <summary>Pipeline insights</summary>
+  <div class="insights-body">
+    {% if insights.total %}
+      <div class="insight-tiles">
+        {% for tile in insights.tiles %}
+        <div class="insight-tile">
+          <div class="insight-tile-value">{{ tile.value }}</div>
+          <div class="insight-tile-label">{{ tile.label }}</div>
+          <div class="insight-tile-sub">{{ tile.sub }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="insights-split">
+        <div>
+          <div class="insights-heading">Live funnel</div>
+          {% for row in insights.funnel %}
+          <div class="funnel-row">
+            <span class="funnel-label">{{ row.label }}</span>
+            <span class="funnel-track">
+              <span class="funnel-bar" style="width: {{ row.pct }}%; background: {{ row.color }};"></span>
+            </span>
+            <span class="funnel-count">{{ row.reached }} ({{ row.pct }}%)</span>
+            <span class="funnel-conv">{{ row.conv }}</span>
+          </div>
+          {% endfor %}
+          <p class="insights-note">
+            Counts are of applications <em>currently</em> at or past each stage. An application that
+            was rejected after an interview is counted under Rejected, not under Interview — so this
+            describes the live pipeline, not lifetime history.
+            {% if insights.rejected or insights.ghosted %}
+              {{ insights.rejected }} rejected, {{ insights.ghosted }} ghosted are excluded.
+            {% endif %}
+          </p>
+        </div>
+
+        <div>
+          <div class="insights-heading">Applications added, last 8 weeks</div>
+          {% if insights.sparkline %}
+            <svg width="280" height="40" viewBox="0 0 280 40" preserveAspectRatio="none"
+                 role="img" aria-label="Applications added per week over the last 8 weeks">
+              <polyline points="{{ insights.sparkline }}" fill="none"
+                        stroke="{{ insights.funnel.1.color }}" stroke-width="2"
+                        stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+            <div class="sparkline-delta">
+              {% if insights.delta is not None %}
+                {{ insights.delta }}% vs the previous 4 weeks
+              {% else %}
+                No activity in the previous 4 weeks to compare against.
+              {% endif %}
+            </div>
+          {% else %}
+            <p class="insights-note">Not enough activity yet to draw a trend.</p>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p class="insights-note">No applications yet — insights appear once you save your first one.</p>
+    {% endif %}
+  </div>
+</details>
+
+<div class="board-toolbar">
+  <input type="search" class="form-control board-search" placeholder="Search by title or company&hellip;" aria-label="Search applications">
+  <a href="{% url 'export_applications_json' %}" class="btn btn-secondary btn-sm">Export JSON</a>
+  <div class="board-view-toggle" role="group" aria-label="Applications view">
+    <button type="button" class="btn btn-secondary btn-sm active" data-view-btn="board">Board</button>
+    <button type="button" class="btn btn-secondary btn-sm" data-view-btn="flow">Flow</button>
+  </div>
+</div>
+
+<div class="sankey-panel" data-view="flow" hidden>
+  <form method="get" class="flow-filter">
+    <label for="flow-tailoring">Show</label>
+    <select id="flow-tailoring" name="tailoring" class="form-control" onchange="this.form.submit()">
+      <option value="all" {% if flow_filter == 'all' %}selected{% endif %}>All applications</option>
+      <option value="ai" {% if flow_filter == 'ai' %}selected{% endif %}>Mostly AI-tailored</option>
+      <option value="manual" {% if flow_filter == 'manual' %}selected{% endif %}>Mostly manually tailored</option>
+    </select>
+    <span>{{ flow_count }} application{{ flow_count|pluralize }}</span>
+  </form>
+  {% if sankey %}
+  <svg viewBox="0 0 {{ sankey.width }} {{ sankey.height }}" role="img"
+       aria-label="Sankey diagram of applications flowing from applied through interviews to outcomes">
+    {% for link in sankey.links %}
+    <path class="sankey-link" d="{{ link.path }}" stroke="{{ link.color }}" stroke-width="{{ link.width|floatformat:1 }}">
+      <title>{{ link.source }} → {{ link.target }}: {{ link.value }}</title>
+    </path>
+    {% endfor %}
+    {% for node in sankey.nodes %}
+    <rect x="{{ node.x|floatformat:1 }}" y="{{ node.y|floatformat:1 }}" width="{{ node.w }}" height="{{ node.h|floatformat:1 }}"
+          fill="{{ node.color }}" rx="2"><title>{{ node.label }}: {{ node.count }}</title></rect>
+    <text class="sankey-label" x="{{ node.label_x|floatformat:1 }}" y="{{ node.label_y|floatformat:1 }}" dy="-1">{{ node.label }}</text>
+    <text class="sankey-count" x="{{ node.label_x|floatformat:1 }}" y="{{ node.label_y|floatformat:1 }}" dy="13">{{ node.count }}</text>
+    {% endfor %}
+  </svg>
+  <p class="insights-note">
+    Each application follows the stages it has been through, per its stage history. Applications
+    that never recorded a stage change are placed using their current stage only.
+  </p>
+  {% else %}
+  <p class="insights-note">Nothing to chart yet — applications appear here once they reach Applied.</p>
+  {% endif %}
+</div>
+
+<div class="board-columns" data-view="board">
+  {% for column in board_columns %}
+  <div class="board-column">
+    <div class="board-column-header">
+      <span>{{ column.label }}</span>
+      <span>{{ column.items|length }}</span>
+    </div>
+    <div class="board-column-body" data-stage="{{ column.value }}">
+      {% for application in column.items %}
+      <div class="board-card" draggable="true" data-app-id="{{ application.pk }}"
+           data-move-url="{% url 'application_move_stage' application.pk %}"
+           data-current-stage="{{ application.stage }}"
+           data-search-text="{{ application.job_description.title|lower }} {{ application.job_description.company|lower }}"
+           style="border-left-color:{{ application.stage_color }};">
+        <div class="board-card-title">{{ application.job_description.title }}</div>
+        {% if application.job_description.company %}<div class="board-card-company">{{ application.job_description.company }}</div>{% endif %}
+        {% if application.flags %}
+        <div class="board-card-flags">
+          {% for flag in application.flags %}
+          <span class="badge" style="background:{{ flag.color }}22;color:{{ flag.color }};border:1px solid {{ flag.color }}44;font-size:10px;" title="{{ flag.title }}">{{ flag.label }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if application.job_description.salary_display %}
+        <div class="board-card-company" style="margin-top:-4px;" title="{% if application.job_description.salary_source == 'estimated' %}Estimated fair market range (posting did not state pay){% else %}Posted pay range{% endif %}">&#128176; {{ application.job_description.salary_display }}{% if application.job_description.salary_source == 'estimated' %} (est.){% endif %}</div>
+        {% endif %}
+        <div class="board-card-meta">
+          <span>{{ application.stage_changed_at|timesince }} ago</span>
+          <span style="display:flex;gap:6px;align-items:center;">
+            {% with fit=application.job_description|hybrid_fit %}
+            {% if fit.level %}
+            <span class="badge" style="background:{% if fit.level == 'strong' %}#3ecf8e{% elif fit.level == 'moderate' %}#f6a623{% else %}#e05260{% endif %}22;color:{% if fit.level == 'strong' %}#3ecf8e{% elif fit.level == 'moderate' %}#f6a623{% else %}#e05260{% endif %};border:1px solid {% if fit.level == 'strong' %}#3ecf8e{% elif fit.level == 'moderate' %}#f6a623{% else %}#e05260{% endif %}44;font-size:10px;" title="Hybrid fit {{ fit.score }}/100 vs your default master resume{% if fit.partial %} (one signal only: {{ fit.sources.0 }}){% endif %}">
+              {{ fit.level|capfirst }} {{ fit.score }}
+            </span>
+            {% endif %}
+            {% if fit.disagreement %}
+            <span class="badge" style="background:#f6a62322;color:#f6a623;border:1px solid #f6a62344;font-size:10px;" title="{{ fit.explanation }}">
+              Signals differ
+            </span>
+            {% endif %}
+            {% if fit.critical_gap %}
+            <span class="badge" style="background:#e0526022;color:#e05260;border:1px solid #e0526044;font-size:10px;" title="{{ fit.critical_gap }}">
+              Critical Gap
+            </span>
+            {% endif %}
+            {% endwith %}
+            {% if application.generation_status %}
+            <span class="badge" style="background:{{ application.generation_status_color }}22;color:{{ application.generation_status_color }};border:1px solid {{ application.generation_status_color }}44;font-size:10px;" title="{{ application.generation_error }}">
+              {{ application.get_generation_status_display }}
+            </span>
+            {% endif %}
+            <span class="badge badge-purple">{{ application.resume_count }}</span>
+          </span>
+        </div>
+        <div class="board-card-status">
+          <select class="form-control" data-stage-select>
+            {% for value, label in stage_choices %}
+            <option value="{{ value }}" {% if value == application.stage %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <label class="board-card-manual" title="Tick if you tailored this one mostly by hand">
+          <input type="checkbox" data-manual-toggle data-url="{% url 'application_set_manual_tailoring' application.pk %}" {% if application.manually_tailored %}checked{% endif %}>
+          Mostly manual
+        </label>
+        <div class="board-card-actions">
+          <a href="{% url 'generate_resume' %}?jd={{ application.job_description.pk }}" class="btn btn-primary btn-sm">&#10024; Generate</a>
+          <a href="{% url 'application_detail' application.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+          <a href="{% url 'application_submit' application.pk %}" class="btn btn-secondary btn-sm">Record submission</a>
+          <form method="post" action="{% url 'advisor_session_new' %}" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="application_id" value="{{ application.pk }}">
+            <button type="submit" class="btn btn-secondary btn-sm" title="Ask Advisor about this application">&#128172;</button>
+          </form>
+          {% if application.latest_resume and not application.latest_resume.pdf_is_stale %}
+            <a href="{% url 'download_pdf' application.latest_resume.pk %}" class="btn btn-secondary btn-sm" title="Download most recent resume">&#8681;</a>
+          {% else %}
+            <button type="button" class="btn btn-secondary btn-sm" disabled title="No current PDF available — open the resume to regenerate it">&#8681;</button>
+          {% endif %}
+          {% if application.job_description.url %}<a href="{{ application.job_description.url }}" target="_blank" class="btn btn-secondary btn-sm">&#8599;</a>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="board-column-empty" {% if column.items %}hidden{% endif %}>No applications</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var viewButtons = document.querySelectorAll('[data-view-btn]');
+  function showView(name) {
+    document.querySelectorAll('[data-view]').forEach(function (el) {
+      el.hidden = el.dataset.view !== name;
+    });
+    viewButtons.forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.viewBtn === name);
+    });
+    var search = document.querySelector('.board-search');
+    if (search) { search.hidden = name !== 'board'; }
+    try { localStorage.setItem('applicationsView', name); } catch (e) {}
+  }
+  viewButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () { showView(btn.dataset.viewBtn); });
+  });
+  var savedView = 'board';
+  try { savedView = localStorage.getItem('applicationsView') || 'board'; } catch (e) {}
+  // Changing the Flow filter reloads the page; stay on the Flow view.
+  if (new URLSearchParams(window.location.search).has('tailoring')) { savedView = 'flow'; }
+  showView(savedView === 'flow' ? 'flow' : 'board');
+
+  var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var draggedCard = null;
+  var dragSourceParent = null;
+  var dragSourceNextSibling = null;
+
+  function updateColumnCounts() {
+    document.querySelectorAll('.board-column').forEach(function (col) {
+      var body = col.querySelector('.board-column-body');
+      if (!body) { return; }
+      var countEl = col.querySelector('.board-column-header span:last-child');
+      var allCards = body.querySelectorAll('.board-card');
+      var visibleCards = body.querySelectorAll('.board-card:not([hidden])');
+      if (countEl) {
+        countEl.textContent = visibleCards.length;
+      }
+      var emptyEl = body.querySelector('.board-column-empty');
+      if (emptyEl) {
+        emptyEl.textContent = allCards.length === 0 ? 'No applications' : 'No matches';
+        emptyEl.hidden = visibleCards.length > 0;
+      }
+    });
+  }
+
+  var searchInput = document.querySelector('.board-search');
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      var query = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll('.board-card').forEach(function (card) {
+        var text = card.dataset.searchText || '';
+        card.hidden = query.length > 0 && text.indexOf(query) === -1;
+      });
+      updateColumnCounts();
+    });
+  }
+
+  function moveCardToStage(card, newStage) {
+    return fetch(card.dataset.moveUrl, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': csrfToken,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'stage=' + encodeURIComponent(newStage),
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('move failed'); }
+      return response.json();
+    });
+  }
+
+  document.querySelectorAll('[data-manual-toggle]').forEach(function (box) {
+    box.addEventListener('change', function () {
+      var wanted = box.checked;
+      fetch(box.dataset.url, {
+        method: 'POST',
+        headers: {'X-CSRFToken': csrfToken, 'Content-Type': 'application/x-www-form-urlencoded'},
+        body: wanted ? 'manually_tailored=1' : '',
+      }).then(function (response) {
+        if (!response.ok) { throw new Error('save failed'); }
+      }).catch(function () { box.checked = !wanted; });
+    });
+  });
+
+  document.querySelectorAll('[data-stage-select]').forEach(function (select) {
+    select.addEventListener('change', function () {
+      var card = select.closest('.board-card');
+      var newStage = select.value;
+      var previousStage = card.dataset.currentStage;
+      if (newStage === previousStage) { return; }
+      var sourceParent = card.parentElement;
+      var sourceNextSibling = card.nextElementSibling;
+      var targetColumn = document.querySelector('.board-column-body[data-stage="' + newStage + '"]');
+      if (!targetColumn) { return; }
+
+      targetColumn.appendChild(card);
+      updateColumnCounts();
+
+      moveCardToStage(card, newStage)
+        .then(function (data) {
+          card.style.borderLeftColor = data.stage_color;
+          card.dataset.currentStage = newStage;
+        })
+        .catch(function () {
+          sourceParent.insertBefore(card, sourceNextSibling);
+          select.value = previousStage;
+          updateColumnCounts();
+          card.classList.add('move-failed');
+          setTimeout(function () { card.classList.remove('move-failed'); }, 1500);
+        });
+    });
+  });
+
+  document.querySelectorAll('.board-card').forEach(function (card) {
+    card.addEventListener('dragstart', function (event) {
+      draggedCard = card;
+      dragSourceParent = card.parentElement;
+      dragSourceNextSibling = card.nextElementSibling;
+      event.dataTransfer.setData('text/plain', card.dataset.appId);
+      event.dataTransfer.effectAllowed = 'move';
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', function () {
+      card.classList.remove('dragging');
+      draggedCard = null;
+    });
+  });
+
+  document.querySelectorAll('.board-column-body').forEach(function (column) {
+    column.addEventListener('dragover', function (event) {
+      event.preventDefault();
+    });
+    column.addEventListener('dragenter', function (event) {
+      event.preventDefault();
+      column.classList.add('drag-over');
+    });
+    column.addEventListener('dragleave', function (event) {
+      if (!column.contains(event.relatedTarget)) {
+        column.classList.remove('drag-over');
+      }
+    });
+    column.addEventListener('drop', function (event) {
+      event.preventDefault();
+      column.classList.remove('drag-over');
+      if (!draggedCard || draggedCard.parentElement === column) {
+        return;
+      }
+      var card = draggedCard;
+      var sourceParent = dragSourceParent;
+      var sourceNextSibling = dragSourceNextSibling;
+      var newStage = column.dataset.stage;
+      var select = card.querySelector('[data-stage-select]');
+      var previousStage = card.dataset.currentStage;
+
+      column.appendChild(card);
+      updateColumnCounts();
+
+      moveCardToStage(card, newStage)
+        .then(function (data) {
+          card.style.borderLeftColor = data.stage_color;
+          card.dataset.currentStage = newStage;
+          if (select) { select.value = newStage; }
+        })
+        .catch(function () {
+          sourceParent.insertBefore(card, sourceNextSibling);
+          if (select) { select.value = previousStage; }
+          updateColumnCounts();
+          card.classList.add('move-failed');
+          setTimeout(function () { card.classList.remove('move-failed'); }, 1500);
+        });
+    });
+  });
+});
+</script>
+{% endblock %}

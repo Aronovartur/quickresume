@@ -1,0 +1,52 @@
+{% extends "resume/base.html" %}
+{% load interview_extras %}
+
+{% block title %}Interviews — QuickResume{% endblock %}
+{% block page_title %}Interviews{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'interview_setup' %}" class="btn btn-secondary btn-sm">Setup guide</a>
+<a href="{% url 'interview_upload' %}" class="btn btn-secondary btn-sm">Upload audio</a>
+<a href="{% url 'interview_record' %}" class="btn btn-primary btn-sm">&#9679; Record</a>
+{% endblock %}
+
+{% block content %}
+{% include "interviews/_engine_alert.html" %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#127908;</span> Recorded interviews</div>
+  {% if recordings %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Title</th><th>Application</th><th>Status</th><th>Length</th><th>Recorded</th></tr>
+      </thead>
+      <tbody>
+        {% for recording in recordings %}
+        <tr>
+          <td><a href="{% url 'interview_detail' recording.pk %}">{{ recording.title }}</a></td>
+          <td>
+            {% if recording.application %}
+              <a href="{% url 'application_detail' recording.application.pk %}">{{ recording.application.job_description.title }}</a>
+              <span style="color:var(--text-muted);font-size:12px;">{{ recording.application.job_description.company }}</span>
+            {% else %}<span style="color:var(--text-muted);">—</span>{% endif %}
+          </td>
+          <td>{% include "interviews/_status_badge.html" %}</td>
+          <td>{% if recording.duration_seconds %}{{ recording.duration_seconds|clock }}{% else %}—{% endif %}</td>
+          <td>{{ recording.created_at|date:"M j, Y g:i a" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#127908;</div>
+    <h3>No interviews yet</h3>
+    <p>Record an interview from your browser, or upload a recording you already have. Audio stays on your machine and is transcribed locally.</p>
+    <br>
+    <a href="{% url 'interview_record' %}" class="btn btn-primary">&#9679; Record an interview</a>
+    <a href="{% url 'interview_setup' %}" class="btn btn-secondary">Set up audio routing</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

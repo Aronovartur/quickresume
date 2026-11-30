@@ -1,0 +1,236 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Remote Jobs — QuickResume{% endblock %}
+{% block page_title %}Remote Jobs{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'background_work' %}#remotejobs" class="btn btn-secondary btn-sm">&#9201; Refresh in background</a>
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&#128203; My Job Descriptions</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#127757;</span> Remote Job Postings
+    <span class="badge badge-gray" style="margin-left:8px;">{{ total_count }} total</span>
+    {% if new_count %}<span class="badge badge-green" style="margin-left:4px;">{{ new_count }} not yet imported</span>{% endif %}
+  </div>
+
+  <p class="form-help" style="margin-bottom:14px;">
+    Jobs listed on <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, shown 24 hours
+    after they are posted. Each one links back to its Remotive listing. These are separate from your own clipped job
+    descriptions &mdash; import one to make a private copy you can tailor a resume against.
+  </p>
+
+  <form method="get" class="form-group" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+    <div style="flex:1 1 240px;">
+      <label class="form-label" for="q">Search</label>
+      <input class="form-control" type="search" id="q" name="q" value="{{ query }}"
+             placeholder="Title, company, category or location">
+    </div>
+    <div style="flex:0 1 220px;">
+      <label class="form-label" for="category">Category</label>
+      <select class="form-control" id="category" name="category">
+        <option value="">All categories</option>
+        {% for value in category_choices %}
+          <option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex:0 1 150px;">
+      <label class="form-label" for="job_type">Job type</label>
+      <select class="form-control" id="job_type" name="job_type">
+        <option value="">Any</option>
+        {% for value in job_type_choices %}
+          <option value="{{ value }}" {% if job_type == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex:0 1 150px;">
+      <label class="form-label" for="state">Listed</label>
+      <select class="form-control" id="state" name="state">
+        <option value="">Any</option>
+        <option value="open" {% if state == 'open' %}selected{% endif %}>Open ({{ open_count }})</option>
+        <option value="closed" {% if state == 'closed' %}selected{% endif %}>Closed ({{ closed_count }})</option>
+      </select>
+    </div>
+    <div style="flex:0 1 170px;">
+      <label class="form-label" for="status">Status</label>
+      <select class="form-control" id="status" name="status">
+        <option value="">Any</option>
+        <option value="new" {% if status == 'new' %}selected{% endif %}>Not yet imported</option>
+        <option value="imported" {% if status == 'imported' %}selected{% endif %}>Imported</option>
+      </select>
+    </div>
+    {% if master %}
+    <div style="flex:0 1 200px;">
+      <label class="form-label" for="sort">Sort</label>
+      <select class="form-control" id="sort" name="sort">
+        <option value="">Newest first</option>
+        <option value="fit" {% if sort == 'fit' %}selected{% endif %}>Best fit to my resume</option>
+        <option value="meaning" {% if sort == 'meaning' %}selected{% endif %}>Closest in meaning (local Ollama)</option>
+      </select>
+    </div>
+    {% if masters|length > 1 %}
+    <div style="flex:0 1 180px;">
+      <label class="form-label" for="resume">Resume</label>
+      <select class="form-control" id="resume" name="resume">
+        {% for m in masters %}
+          <option value="{{ m.pk }}" {% if master.pk == m.pk %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% endif %}
+    <div style="display:flex;gap:6px;">
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      {% if query or category or job_type or state or status or sort %}
+        <a href="{% url 'remotejobs_posting_list' %}" class="btn btn-secondary btn-sm">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if master %}
+  <p class="form-help" style="margin-bottom:12px;">
+    {% if semantic %}
+      Sorted by meaning: how close each posting is to <strong>{{ master.name }}</strong>, using your local Ollama embeddings.
+      {{ unscored }} posting{{ unscored|pluralize }} not embedded yet{% if unscored %} &mdash; run <code>manage.py score_remote_jobs --embed</code>{% endif %}.
+    {% else %}
+      Fit is the share of each posting's key terms that <strong>{{ master.name }}</strong> already covers &mdash; free, no model call,
+      and a sort order rather than a verdict on fit.
+      {% if unscored %}{{ unscored }} not scored yet &mdash; reload to continue.{% endif %}
+    {% endif %}
+    {% if semantic_error %}<span style="color:var(--danger, #c0392b);">Couldn't sort by meaning: {{ semantic_error }}</span>{% endif %}
+    {% if ranked_capped %}Ranking covers the {{ max_ranked }} newest matches only; narrow the filters to see the rest.{% endif %}
+  </p>
+  {% endif %}
+
+  {% if fit_model_missing %}
+  <p class="form-help" style="margin-bottom:12px;" id="fit-model-off">
+    <strong>Model fit reading is off.</strong> Set a <strong>Govt Fit Scoring Model</strong> in
+    <a href="{% url 'settings' %}">Settings</a> to enable the Reader column and the Assess button.
+    The keyword Fit above works without it.
+  </p>
+  {% endif %}
+
+  {% if postings %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          {% if master %}<th>{% if semantic %}Similarity{% else %}Fit{% endif %}</th>{% endif %}
+          {% if fit_model and master %}<th title="Read by {{ fit_model }}">Reader</th>{% endif %}
+          <th>Company</th>
+          <th>Category</th>
+          <th>Candidate location</th>
+          <th>Salary</th>
+          <th>Posted</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for posting in postings %}
+        <tr>
+          <td>
+            <a href="{% url 'remotejobs_posting_detail' posting.pk %}"><strong>{{ posting.title }}</strong></a>
+            {% if not posting.is_active %}
+              <span class="badge badge-red" style="margin-left:6px;">closed</span>
+            {% endif %}
+            {% if posting.job_type %}
+              <span class="badge badge-blue" style="margin-left:6px;">{{ posting.job_type }}</span>
+            {% endif %}
+            {% if posting.fed_to_quickresume %}
+              <span class="badge badge-gray" style="margin-left:6px;">imported</span>
+            {% endif %}
+          </td>
+          {% if master %}
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if semantic %}
+              {% if posting.similarity is not None %}{{ posting.similarity|floatformat:2 }}{% else %}<span style="color:var(--text-muted);">&mdash;</span>{% endif %}
+            {% elif posting.match and posting.match.total_terms %}
+              <span class="badge {% if posting.match.percent >= 60 %}badge-green{% elif posting.match.percent >= 35 %}badge-yellow{% else %}badge-gray{% endif %}"
+                    title="{{ posting.match.matched_count }} of {{ posting.match.total_terms }} key terms covered">{{ posting.match.percent }}%</span>
+              <span style="color:var(--text-muted);">{{ posting.match.matched_count }}/{{ posting.match.total_terms }}</span>
+            {% else %}
+              <span style="color:var(--text-muted);">&mdash;</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          {% if fit_model and master %}
+          <td style="font-size:13px;white-space:nowrap;">
+            {% if posting.assessment %}
+              <span class="badge {% if posting.assessment.fit_level == 'strong' %}badge-green{% elif posting.assessment.fit_level == 'moderate' %}badge-yellow{% else %}badge-gray{% endif %}"
+                    title="{{ posting.assessment.critical_gap }}">{{ posting.assessment.get_fit_level_display }}</span>
+            {% elif posting.fed_to_quickresume %}
+              <span style="color:var(--text-muted);" title="Already imported; its application has its own fit assessment">&mdash;</span>
+            {% elif not posting.description %}
+              <span style="color:var(--text-muted);" title="This posting has no description to read">&mdash;</span>
+            {% else %}
+              <form method="post" action="{% url 'remotejobs_posting_assess' posting.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input type="hidden" name="resume" value="{{ master.pk }}">
+                <button type="submit" class="btn btn-secondary btn-sm" title="One call to {{ fit_model }}; each posting is read once">Assess</button>
+              </form>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td>{{ posting.company_name|default:"—" }}</td>
+          <td style="font-size:13px;">{{ posting.category|default:"—" }}</td>
+          <td style="font-size:13px;">{{ posting.candidate_required_location|default:"—" }}</td>
+          <td style="font-size:13px;">{{ posting.salary_raw|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {% if posting.published_at %}{{ posting.published_at|date:"M j, Y" }}{% else %}—{% endif %}
+          </td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <form method="post" action="{% url 'remotejobs_posting_import' posting.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">&#10024; Import &amp; Tailor</button>
+            </form>
+            <a href="{{ posting.source_url }}" target="_blank" rel="noopener noreferrer"
+               class="btn btn-secondary btn-sm" title="View this job on Remotive">&#8599; Remotive</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-secondary btn-sm"
+         href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">&larr; Previous</a>
+    {% endif %}
+    <span style="color:var(--text-muted);font-size:13px;">
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      ({{ page_obj.paginator.count }} matching)
+    </span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-secondary btn-sm"
+         href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">Next &rarr;</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#127757;</div>
+    {% if query or category or job_type or state or status %}
+      <h3>No postings match those filters</h3>
+      <p>Try a broader search or clear the filters.</p>
+      <br>
+      <a href="{% url 'remotejobs_posting_list' %}" class="btn btn-primary">Clear filters</a>
+    {% else %}
+      <h3>No remote postings yet</h3>
+      <p>
+        Run <code>manage.py fetch_remote_jobs</code>, or queue a refresh from
+        <a href="{% url 'background_work' %}#remotejobs">Background Work</a>.
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <p class="form-help" style="margin-top:16px;">Job data provided by <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>.</p>
+</div>
+{% endblock %}

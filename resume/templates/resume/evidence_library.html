@@ -1,0 +1,20 @@
+{% extends "resume/base.html" %}
+{% block title %}Evidence Library — QuickResume{% endblock %}
+{% block page_title %}Candidate Evidence Library{% endblock %}
+{% block content %}
+<div class="card">
+  <p>Save reusable achievements, skills, projects, credentials and documented metrics. An exact excerpt preserves the source resume as it exists now. Without a source, the statement is self-attested. Neither is independent verification.</p>
+  <p>To correct a fact, save a replacement and select the earlier evidence below. Existing claim reviews retain their original snapshots; revisit affected drafts after correcting evidence.</p>
+  <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Save evidence</button></form>
+</div>
+{% for item in page %}
+<div class="card">
+  <h3>{{ item.title }}</h3><p style="white-space:pre-wrap">{{ item.statement }}</p>
+  <p>{{ item.created_at }} · {% if item.source.kind == 'source_excerpt' %}Source excerpt: {{ item.source.name }}{% else %}Self-attested{% endif %}{% if item.supersedes_id %} · Corrects evidence #{{ item.supersedes_id }}{% endif %}{% if item.corrections.all %} · Superseded{% endif %}</p>
+  {% if item.source.quote %}<blockquote style="white-space:pre-wrap">{{ item.source.quote }}</blockquote>{% endif %}
+</div>
+{% empty %}<p>No evidence saved yet.</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+{% endblock %}

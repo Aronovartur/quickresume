@@ -1,0 +1,93 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Analysis — QuickResume{% endblock %}
+{% block page_title %}Resume Alignment{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'analysis_run_list' %}" class="btn btn-secondary btn-sm">&larr; Analysis Runs</a>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-title">{{ run.job_description }} <span style="font-weight:400;color:var(--text-muted);">vs.</span> {{ run.master_resume.name }}</div>
+  <div style="font-size:12px;color:var(--text-muted);">
+    {{ run.created_at }} &middot; <code>{{ run.model_id|default:"—" }}</code>
+    {% if run.status == 'completed' %}
+    <span class="badge badge-green" style="margin-left:8px;">Completed</span>
+    {% elif run.status == 'failed' %}
+    <span class="badge badge-red" style="margin-left:8px;">Failed</span>
+    {% elif run.status == 'generating' %}
+    <span class="badge badge-blue" style="margin-left:8px;">Generating</span>
+    {% else %}
+    <span class="badge badge-yellow" style="margin-left:8px;">Queued</span>
+    {% endif %}
+  </div>
+  {% if run.status == 'failed' %}
+  <div class="alert alert-error" style="margin-top:12px;">{{ run.error }}</div>
+  {% elif run.status == 'queued' or run.status == 'generating' %}
+  <div class="alert alert-info" style="margin-top:12px;">
+    &#8987; Still analyzing in the background — refresh this page in a bit to see suggestions.
+  </div>
+  {% endif %}
+</div>
+
+{% if run.status == 'completed' %}
+  {% if suggestions %}
+  {% for s in suggestions %}
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>
+        {% if s.suggestion_type == 'rewrite' %}
+        <span class="badge badge-purple" style="margin-right:8px;">Rewrite</span>
+        {% else %}
+        <span class="badge badge-blue" style="margin-right:8px;">New bullet</span>
+        {% endif %}
+        {% if s.role_hint %}{{ s.role_hint }}{% else %}General{% endif %}
+        {% if s.grounding == 'existing_content' %}
+        <span class="badge badge-blue" style="margin-left:8px;">Grounded in resume</span>
+        {% else %}
+        <span class="badge badge-yellow" style="margin-left:8px;">Needs your confirmation</span>
+        {% endif %}
+      </span>
+      <span>
+        {% if s.status == 'accepted' %}
+        <span class="badge badge-green">Accepted</span>
+        {% elif s.status == 'rejected' %}
+        <span class="badge badge-gray">Rejected</span>
+        {% endif %}
+      </span>
+    </div>
+
+    {% if s.suggestion_type == 'rewrite' and s.original_text %}
+    <div class="form-label" style="margin-top:8px;">Currently reads</div>
+    <textarea class="form-control monospace" rows="2" readonly onclick="this.select();" style="color:var(--text-muted);text-decoration:line-through;">{{ s.original_text }}</textarea>
+    <div class="form-label" style="margin-top:8px;">Suggested rewrite</div>
+    {% endif %}
+    <textarea class="form-control monospace" rows="2" readonly onclick="this.select();">{{ s.suggested_bullet }}</textarea>
+    <div class="form-help">{{ s.rationale }}</div>
+
+    {% if s.status == 'pending' %}
+    <div style="margin-top:12px;">
+      <form method="post" action="{% url 'analysis_suggestion_accept' s.pk %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+      </form>
+      <form method="post" action="{% url 'analysis_suggestion_reject' s.pk %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">Reject</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128077;</div>
+    <h3>Nothing to suggest</h3>
+    <p>The model didn't find any gaps worth adding a bullet for.</p>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% endblock %}

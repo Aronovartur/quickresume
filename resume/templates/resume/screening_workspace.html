@@ -1,0 +1,44 @@
+{% extends "resume/base.html" %}
+{% block title %}Screening workspace — QuickResume{% endblock %}
+{% block page_title %}Screening questions and evidence{% endblock %}
+{% block topbar_actions %}<a class="btn btn-secondary" href="{% url 'application_detail' application.pk %}">Back to application</a><a class="btn btn-secondary" href="{% url 'evidence_library' %}">Evidence library</a>{% endblock %}
+{% block content %}
+<div class="card">
+<h2>{{ source.title }} · {{ source.company }}</h2>
+<p>Listing: {{ source.listing_type_label|default:"Unknown — verify whether this is a competition or inventory" }}.</p>
+<p>Source closing text: {{ source.deadline_metadata.raw_text|default:"Not retained or supplied" }}</p>
+{% if source.deadline_metadata.assumptions %}<p>{{ source.deadline_metadata.assumptions }}</p>{% endif %}
+<p>Imported closing instant: {{ source.deadline_display|default:"Not available" }}. Original source timezone: {{ source.source_timezone }}. Check the posting before relying on a deadline.</p>
+{% if source.is_active == False %}<p>Posting was marked inactive when imported.</p>{% endif %}
+{% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Original posting</a>{% endif %}
+<p>This is your private preparation workspace. Reviews are human attestations, not a determination that you meet the employer's criteria. Saving does not submit answers.</p>
+{% if source_changed %}<p role="alert">The job description has changed. Questions below retain their original source snapshot; compare it with the current posting before using them.</p>{% endif %}
+<details><summary>Saved posting text — copy exact excerpts from here</summary><pre style="white-space:pre-wrap">{{ source.content }}</pre></details>
+</div>
+<div class="card"><h2>Export reviewed screening packet</h2><p>Includes the approved resume in PDF, DOCX and text, one exact plain-text answer per active question, and a question index with wording and limits. All active answers must be reviewed with current evidence. Private evidence and review notes stay in the workspace. Downloading does not submit anything.</p>{% if packet_choices %}<form method="post" action="{% url 'export_screening_packet' application.pk %}">{% csrf_token %}<label for="packet-selection">Resume</label><select class="form-control" id="packet-selection" name="selection">{% for value,label in packet_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select><p><label><input type="checkbox" name="include_letter"> Include cover letter (requires approval of the exact document pair)</label></p><button class="btn btn-success">Export reviewed screening packet</button></form>{% else %}<p>Create and approve a tailored resume for this application first.</p>{% endif %}</div>
+{% if answer_errors %}<div class="card" role="alert">{{ answer_errors }}</div>{% endif %}
+{% if unplaced_answer_form %}<div class="card"><h2>Unsaved answer</h2><p>The question is unavailable or archived. Your entered text is preserved below; restore the question before saving.</p>{{ unplaced_answer_form.as_p }}</div>{% endif %}
+{% if historical %}<div class="card"><h2>Historical answer · revision {{ historical.number }}</h2><p>{{ historical.criterion.question }}</p><pre style="white-space:pre-wrap">{{ historical.content }}</pre><p>{% if historical.reviewed %}Human reviewed when saved{% else %}Draft{% endif %} · {{ historical.created_at }}</p><p>{{ historical.review_notes }}</p>{% for evidence in historical.evidence_snapshots %}<p>{{ evidence.title }}: {{ evidence.statement }}</p>{% endfor %}<p>These are historical snapshots. Copy text into the current answer form to restore it as a new revision and recheck evidence.</p></div>{% endif %}
+{% for group in groups %}
+<h2>{{ group.label }} qualifications</h2>
+{% for row in group.rows %}<div class="card">
+<h3 style="white-space:pre-wrap">{{ row.criterion.question }}</h3>
+<blockquote style="white-space:pre-wrap">{{ row.criterion.source_excerpt }}</blockquote>
+<p>{% if row.criterion.limit %}Limit: {{ row.criterion.limit }} {{ row.criterion.limit_unit }}. Saved answer: {{ row.length }}.{% else %}No supplied length limit recorded.{% endif %}</p>
+{% if row.issues %}<ul>{% for issue in row.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% else %}<p>Human reviewed with current linked evidence.</p>{% endif %}
+{% if row.answer %}<details><summary>Saved evidence snapshots</summary>{% for evidence in row.answer.evidence_snapshots %}<p><strong>{{ evidence.title }}</strong>: {{ evidence.statement }}</p>{% empty %}<p>No evidence linked.</p>{% endfor %}</details>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">{{ row.form.as_p }}<button class="btn btn-primary">Save answer revision</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="archive"><input type="hidden" name="criterion_id" value="{{ row.criterion.pk }}"><input type="hidden" name="version" value="{{ row.answer.number|default:0 }}"><button class="btn btn-secondary">Archive question</button></form>
+<details><summary>Answer history</summary>{% for answer in row.history %}<a href="?answer={{ answer.pk }}">Revision {{ answer.number }}</a> · {{ answer.created_at }} · {% if answer.reviewed %}Human reviewed{% else %}Draft{% endif %}<br>{% empty %}<p>No answers yet.</p>{% endfor %}</details>
+</div>{% empty %}<p>No {{ group.label|lower }} questions recorded yet. Check the posting for requirements.</p>{% endfor %}
+{% endfor %}
+{% if archived_criteria %}<div class="card"><h2>Archived questions</h2><p>History stays available. Restore a question, or add a corrected question below.</p>{% for criterion in archived_criteria %}<details><summary>{{ criterion.question }}</summary>{% for answer in criterion.answers.all %}<a href="?answer={{ answer.pk }}">Answer revision {{ answer.number }}</a><br>{% endfor %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="restore"><input type="hidden" name="criterion_id" value="{{ criterion.pk }}"><input type="hidden" name="version" value="{{ criterion.answers.first.number|default:0 }}"><button class="btn btn-secondary">Restore question</button></form></details>{% endfor %}</div>{% endif %}
+<div class="card"><h2>Find questions and qualification sections</h2>
+<p>Find essential and asset sections in the saved posting without sending it to a model. Consecutively labeled “Question 1”, “Question 2” blocks can become separate suggestions. Sections with shared instructions or uncertain boundaries stay together. They may contain several requirements rather than the employer's screening questions. Review and split them before adding; this does not assess eligibility or draft answers.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="extract"><button class="btn btn-secondary">Find suggestions</button></form>
+{% if extraction_requested %}
+{% for suggestion in extracted %}<details><summary>{{ suggestion.kind|capfirst }} {{ suggestion.scope }}</summary><pre style="white-space:pre-wrap">{{ suggestion.source_excerpt }}</pre><p>{% if suggestion.limit %}Possible supplied limit: {{ suggestion.limit }} {{ suggestion.limit_unit }}. Verify which question it applies to.{% else %}No unambiguous supported limit found. Check the source instructions.{% endif %}</p><form method="post" action="#add-question">{% csrf_token %}<input type="hidden" name="action" value="review_suggestion"><input type="hidden" name="suggestion" value="{{ suggestion.token }}"><button class="btn btn-secondary">Review in question form</button></form></details>
+{% empty %}<p>No new suggestions found. This helper recognizes explicit English essential/asset headings and reads sections of at most 20,000 characters and shows up to 20 suggestions. Already linked sections are omitted, including archived questions. Add questions manually if wording or layout differs; this is not a completeness check.</p>{% endfor %}
+{% endif %}</div>
+<div class="card" id="add-question"><h2>Add a screening question</h2><p>Paste the question exactly, including instructions. Link an exact excerpt from the saved posting and record any supplied word or character limit. Questions and limits are preserved once saved.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">{{ criterion_form.as_p }}<button class="btn btn-primary">Add question</button></form><p>Character counts use Unicode characters with normalized line breaks; words are separated by whitespace. Verify the final count in the employer's form.</p></div>
+{% endblock %}

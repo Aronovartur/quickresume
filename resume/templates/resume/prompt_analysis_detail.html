@@ -1,0 +1,28 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Analysis Report — QuickResume{% endblock %}
+{% block page_title %}Prompt Analysis Report{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'prompt_analysis_list' %}" class="btn btn-secondary btn-sm">&larr; History</a>
+  <a href="{% url 'analyze_prompt_performance' %}" class="btn btn-primary btn-sm">&#129302; Run New Analysis</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128202;</span> Report Details</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+    <span class="badge badge-purple">{{ report.model_used }}</span>
+    <span class="badge badge-gray">{{ report.resume_count }} resumes reviewed</span>
+    <span class="badge badge-gray">{{ report.total_tokens|intcomma }} tokens</span>
+    <span class="badge badge-gray">{{ report.cost_usd|format_cost }}</span>
+    <span class="badge badge-gray">{{ report.created_at|date:"M j, Y g:i A" }}</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#129302;</span> Findings &amp; Recommendations</div>
+  <div style="white-space:pre-wrap;font-size:14px;line-height:1.8;color:var(--text);">{{ report.content }}</div>
+</div>
+{% endblock %}

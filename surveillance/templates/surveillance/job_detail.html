@@ -1,0 +1,47 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}{{ job.title }} — QuickResume{% endblock %}
+{% block page_title %}Job Details{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_job_list' %}" class="btn btn-secondary btn-sm">&larr; All Jobs</a>
+{% endblock %}
+
+{% block content %}
+<style>
+  .jd-body { line-height:1.7; overflow-wrap:anywhere; }
+  .jd-body p { margin:0 0 12px; }
+  .jd-body h2, .jd-body h3, .jd-body h4, .jd-body h5 { margin:18px 0 8px; line-height:1.3; }
+  .jd-body ul, .jd-body ol { margin:0 0 12px; padding-left:22px; }
+  .jd-body li { margin:3px 0; }
+  .jd-body a { color:var(--accent, #6c63ff); }
+  .jd-body table { border-collapse:collapse; } .jd-body td, .jd-body th { padding:4px 8px; border:1px solid var(--border, #2a3140); }
+</style>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap;">
+    <div>
+      <h1 style="font-size:24px;margin-bottom:4px;">{{ job.title }}</h1>
+      <p style="color:var(--text-muted);">{{ job.company.name }}{% if job.location %} &middot; {{ job.location }}{% endif %}</p>
+    </div>
+    <form method="post" action="{% url 'surveillance_job_create_jd' job.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">&#10024; Import to My Workflow</button>
+    </form>
+  </div>
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:20px 0;">
+    <span class="badge badge-blue">{{ job.get_source_display }}</span>
+    {% if job.work_mode %}<span class="badge badge-purple">{{ job.get_work_mode_display }}</span>{% endif %}
+    {% if job.pay_raw %}<span class="badge badge-green">{{ job.pay_raw }}</span>{% endif %}
+  </div>
+
+  {% if job.url %}<p style="margin-bottom:20px;"><a href="{{ job.url }}" target="_blank" rel="noopener">View original posting &nearr;</a></p>{% endif %}
+
+  {% if job.content %}
+    <div class="jd-body">{{ job.content|render_jd }}</div>
+  {% else %}
+    <p style="color:var(--text-muted);">No full job description was captured for this posting.</p>
+  {% endif %}
+</div>
+{% endblock %}

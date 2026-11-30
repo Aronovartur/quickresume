@@ -35,12 +35,38 @@
     removeHighlight();
     exitPickMode();
 
-    showToast('Extracting with AI…', '#6b7280');
+    showToast('Clipping…', '#6b7280');
     chrome.runtime.sendMessage({
       action: 'elementPicked',
-      html: el.outerHTML,
+      text: (el.innerText || el.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(),
+      jobPosting: findJobPostingJsonLd(),
       url: window.location.href,
+      pageTitle: document.title,
     });
+  }
+
+  // schema.org JobPosting from the page's JSON-LD, so most job boards need no LLM.
+  function findJobPostingJsonLd() {
+    const isPosting = (n) => n && [].concat(n['@type'] || []).includes('JobPosting');
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.map(walk).find(Boolean);
+      if (!node || typeof node !== 'object') return null;
+      if (isPosting(node)) return node;
+      return walk(node['@graph']);
+    };
+    for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const posting = walk(JSON.parse(script.textContent));
+        if (!posting) continue;
+        const org = posting.hiringOrganization;
+        return {
+          title: typeof posting.title === 'string' ? posting.title : '',
+          company: typeof org === 'string' ? org : (org && org.name) || '',
+          description: typeof posting.description === 'string' ? posting.description.slice(0, 60000) : '',
+        };
+      } catch (_) { /* malformed JSON-LD: try the next block */ }
+    }
+    return null;
   }
 
   function onKeyDown(e) {

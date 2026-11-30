@@ -1,0 +1,19 @@
+{% extends "resume/base.html" %}
+{% block page_title %}Gmail Review{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">Proposed application updates</div>
+  <p>Review summaries and matches before changing an application. Sync does not apply these suggestions.</p>
+  <p><a href="?status=pending">Needs review</a> · <a href="?status=accepted">Accepted</a> · <a href="?status=dismissed">Dismissed</a> · <a href="?status=undone">Undone</a></p>
+  {% for item in page %}
+  <div style="padding:16px 0;border-bottom:1px solid var(--border);">
+    <a href="{% url 'gmail_review_detail' item.pk %}">{{ item.subject|default:"Untitled message" }}</a>
+    <p class="form-help">{{ item.sender }} · {{ item.received_at|date:"M j, Y H:i" }} · {{ item.get_status_display }}</p>
+    <p>{{ item.summary|default:"No reliable summary; review the message before choosing an application." }}</p>
+  </div>
+  {% empty %}<p>No reviews in this category.</p>{% endfor %}
+  <p>Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_previous %}<a href="?status={{ selected_status|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  {% if page.has_next %}<a href="?status={{ selected_status|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}</p>
+</div>
+{% endblock %}

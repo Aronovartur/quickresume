@@ -1,0 +1,55 @@
+{% extends "resume/base.html" %}
+{% block title %}Scoring preview — Fact Base{% endblock %}
+{% block page_title %}Scoring preview{% endblock %}
+{% block topbar_actions %}<a href="{% url 'factbase:home' %}" class="btn btn-secondary btn-sm">Back to fact base</a>{% endblock %}
+{% block content %}
+<div class="card">
+  <form method="get" style="display:flex;gap:10px;align-items:center;">
+    <select name="jd" class="form-control">
+      {% for j in jds %}<option value="{{ j.pk }}" {% if jd and jd.pk == j.pk %}selected{% endif %}>{{ j.title }}{% if j.company %} — {{ j.company }}{% endif %}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Score</button>
+  </form>
+  <p class="form-help">Analyzes the job and scores your fact base in code only. No model is called and nothing is saved.</p>
+</div>
+{% if jd %}
+<div class="card">
+  <div class="card-title">Job analysis</div>
+  <p><strong>Role-family mix:</strong>
+    {% for fam, share in mix %}{{ fam }} {% widthratio share 1 100 %}%{% if not forloop.last %} · {% endif %}{% empty %}no family signal (default phrasing){% endfor %}
+    {% if analysis.close %}<span class="badge badge-yellow">close</span>{% endif %}</p>
+  <p><strong>Seniority:</strong> {{ analysis.seniority|default:"not stated" }} · <strong>Values most:</strong> {{ analysis.values|join:", "|default:"—" }}</p>
+  <p class="form-help">Must-have tags: {{ analysis.tier_tags.must.keys|join:", "|default:"—" }} · Duties: {{ analysis.tier_tags.duties.keys|join:", "|default:"—" }} · Nice-to-have: {{ analysis.tier_tags.nice.keys|join:", "|default:"—" }}</p>
+</div>
+<div class="card">
+  <div class="card-title">Scores ({{ rows|length }} accomplishments)</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ID</th><th>Role</th><th>Accomplishment</th><th>Score</th><th>Kind</th><th>Reason</th><th>Selected</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><a href="{% url 'factbase:accomplishment_edit' row.acc.pk %}">{{ row.acc.code }}</a></td>
+        <td style="font-size:12px;">{{ row.job.heading }}</td>
+        <td>{{ row.acc.fact }}</td>
+        <td><strong>{% if row.score.score > 0 %}+{% endif %}{{ row.score.score }}</strong>{% if row.score.ambiguous %} <span title="a model may adjust this" class="badge badge-yellow">?</span>{% endif %}</td>
+        <td><span class="badge {% if row.score.kind == 'helps' %}badge-green{% elif row.score.kind == 'harmful' %}badge-red{% else %}badge-yellow{% endif %}">{{ row.score.kind }}</span></td>
+        <td style="font-size:12px;">{{ row.score.reason }}</td>
+        <td>{% if row.selected %}&#10003;{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="card">
+  <div class="card-title">Selection</div>
+  {% for job in result.jobs %}
+    <h4 style="margin:10px 0 4px;">{{ job.heading }}</h4>
+    <ul style="padding-left:20px;">{% for item in job.items %}<li>{{ item.text }} <span style="font-size:11px;color:var(--text-muted);">A{{ item.id }} · {{ item.family|default:"default phrasing" }}</span></li>{% empty %}<li style="color:var(--text-muted);">nothing selected</li>{% endfor %}</ul>
+  {% endfor %}
+  {% if drafts %}
+    <p><strong>Phrasings to draft:</strong></p>
+    <ul style="padding-left:20px;">{% for d in drafts %}<li>{{ d.acc.code }} for {{ d.family }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

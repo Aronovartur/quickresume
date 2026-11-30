@@ -35,6 +35,13 @@
       </div>
 
       <div class="form-group">
+        <label class="form-label" for="{{ form.evidence.id_for_label }}">{{ form.evidence.label }}</label>
+        {{ form.evidence }}
+        {{ form.evidence.errors }}
+        <p class="form-help">{{ form.evidence.help_text }} Hold Ctrl (Windows) or Command (Mac) to select multiple entries. <a href="{% url 'evidence_library' %}">Manage evidence</a>.</p>
+      </div>
+
+      <div class="form-group">
         <label class="form-label" for="{{ form.job_description.id_for_label }}">Job Description</label>
         {{ form.job_description }}
         {% if form.job_description.errors %}<ul class="errorlist">{% for e in form.job_description.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -81,7 +88,7 @@
           &#10024; Generate Tailored Resume
         </button>
         <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
-          &#8987; Generating your resume with AI — this may take 15–60 seconds...
+          &#8987; Starting generation in the background&hellip; you'll be taken to a progress page.
         </div>
       </div>
     </form>
@@ -121,9 +128,10 @@
 
     <div class="card">
       <div class="card-title"><span class="title-icon">&#9881;</span> Pipeline</div>
+      <p class="form-help">Choosing an Ollama model runs resume preprocessing, generation and QA with that local model.</p>
       {% if fetch_error %}
         <p style="color:var(--danger);font-size:13px;">{{ fetch_error }}</p>
-        <a href="{% url 'settings' %}" class="btn btn-secondary btn-sm" style="margin-top:8px;">Configure API Key</a>
+        <a href="{% url 'settings' %}" class="btn btn-secondary btn-sm" style="margin-top:8px;">Configure Providers</a>
       {% else %}
         <div style="font-size:12px;line-height:2.2;">
           <div>&#10003; <span style="color:var(--text-muted);">Compression</span> <span class="badge badge-green">always on</span></div>

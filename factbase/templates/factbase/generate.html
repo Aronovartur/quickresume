@@ -1,0 +1,37 @@
+{% extends "resume/base.html" %}
+{% block title %}Generate Resume (new method) — QuickResume{% endblock %}
+{% block page_title %}Generate Resume — new method{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'factbase:home' %}" class="btn btn-secondary btn-sm">Fact base</a>
+<a href="{% url 'generate_resume' %}?method=current" class="btn btn-secondary btn-sm">Use the current method once</a>
+{% endblock %}
+{% block content %}
+{% if is_empty %}
+<div class="alert alert-warning">Your fact base is empty. <a href="{% url 'factbase:import_start' %}">Import a master resume</a> first.</div>
+{% endif %}
+<div class="card">
+  <div class="card-title">Generate from your fact base</div>
+  <p class="form-help">Analyzes the job and selects accomplishments in code. If a selected accomplishment has no phrasing for the
+    job's role family, the model drafts one from that accomplishment's facts and you approve it before the resume is assembled.</p>
+  <form method="post">{% csrf_token %}
+    <div class="form-group"><label class="form-label">Job description</label>
+      <select name="job_description" class="form-control">
+        {% for j in jds %}<option value="{{ j.pk }}" {% if initial_jd == j.pk %}selected{% endif %}>{{ j.title }}{% if j.company %} — {{ j.company }}{% endif %}</option>{% endfor %}
+      </select></div>
+    <div class="form-group"><label class="form-label">Model for drafting phrasings</label>
+      <input name="model_id" class="form-control" value="{{ default_model }}" placeholder="e.g. anthropic/claude-sonnet-5-5">
+      <div class="form-help">Defaults to your Primary Model. Score adjustments and QA use your utility model when one is set.</div></div>
+    <button class="btn btn-primary" type="submit" {% if is_empty %}disabled{% endif %}>Start</button>
+  </form>
+</div>
+{% if runs %}
+<div class="card">
+  <div class="card-title">Recent runs</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job</th><th>Status</th><th>Started</th></tr></thead>
+    <tbody>{% for r in runs %}<tr><td><a href="{% url 'factbase:run_detail' r.pk %}">{{ r.job_description.title }}</a></td>
+      <td>{{ r.get_status_display }}</td><td>{{ r.created_at|date:"M j, Y g:i a" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

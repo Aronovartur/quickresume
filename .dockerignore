@@ -1,0 +1,12 @@
+.git
+.github
+.env
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.DS_Store
+media/*
+staticfiles
+backup.json
+surveillance_discovery_results*.jsonl

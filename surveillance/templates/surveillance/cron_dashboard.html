@@ -1,0 +1,184 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Manual Jobs — QuickResume{% endblock %}
+{% block page_title %}Manual Jobs{% endblock %}
+
+{% block extra_head %}
+<style>
+  .cron-progress-bar-track {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .cron-progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card"><p>These commands run once when you click Start. This page does not configure schedules. Any recurring runs come from your deployment's cron or systemd configuration.</p><p><a href="{% url 'setup_health' %}">Setup &amp; Health</a> · <a href="{% url 'background_work' %}">Your background work</a></p></div>
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#9881;</span> Pipeline Commands</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Command</th>
+          <th>Last Run</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cmd in commands %}
+        <tr data-command="{{ cmd.name }}">
+          <td>
+            <strong>{{ cmd.label }}</strong>
+            <div style="color:var(--text-muted);font-size:12px;margin-top:2px;">{{ cmd.help_text }}</div>
+          </td>
+          <td style="color:var(--text-muted);font-size:13px;white-space:nowrap;">
+            {% if cmd.latest %}{{ cmd.latest.started_at|date:"M j, H:i" }}{% else %}never{% endif %}
+          </td>
+          <td>
+            {% if cmd.latest %}
+              {% if cmd.latest.status == 'running' %}<span class="badge badge-blue">Running</span>
+              {% elif cmd.latest.status == 'succeeded' %}<span class="badge badge-green">Succeeded</span>
+              {% elif cmd.latest.status == 'failed' %}<span class="badge badge-red">Failed</span>
+              {% else %}<span class="badge badge-gray">Stopped</span>
+              {% endif %}
+            {% else %}<span class="badge badge-gray">Never run</span>{% endif %}
+          </td>
+          <td style="min-width:200px;">
+            {% if cmd.latest and cmd.latest.status == 'running' %}
+              <div class="cron-progress-bar-track">
+                <div class="cron-progress-bar-fill" style="width: {% widthratio cmd.latest.current cmd.latest.total|default:1 100 %}%;"></div>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px;" class="cron-progress-text">
+                {{ cmd.latest.current }}{% if cmd.latest.total %} / {{ cmd.latest.total }}{% endif %}
+                {% if cmd.latest.current_label %} &mdash; {{ cmd.latest.current_label }}{% endif %}
+              </div>
+            {% else %}
+              <span style="color:var(--text-muted);">&mdash;</span>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            <form method="post" action="{% url 'surveillance_cron_trigger' cmd.name %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm" {% if running_job %}disabled{% endif %}>Run Now</button>
+            </form>
+            {% if cmd.latest and cmd.latest.status == 'running' %}
+            <form method="post" action="{% url 'surveillance_cron_stop' cmd.latest.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm">Stop</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if running_job %}
+  <p class="form-help" style="margin-top:12px;">
+    Only one job runs at a time (SQLite is a single-writer database) — "Run Now" is disabled for
+    everything else until {{ running_job.command_name }} finishes.
+  </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Recent Runs</div>
+  {% if recent_runs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Command</th>
+          <th>Status</th>
+          <th>Started</th>
+          <th>Finished</th>
+          <th>Result</th>
+          <th>Triggered By</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in recent_runs %}
+        <tr>
+          <td>{{ run.command_name }}</td>
+          <td>
+            {% if run.status == 'running' %}<span class="badge badge-blue">Running</span>
+            {% elif run.status == 'succeeded' %}<span class="badge badge-green">Succeeded</span>
+            {% elif run.status == 'failed' %}<span class="badge badge-red">Failed</span>
+            {% else %}<span class="badge badge-gray">Stopped</span>{% endif %}
+          </td>
+          <td style="font-size:13px;color:var(--text-muted);white-space:nowrap;">{{ run.started_at|date:"M j, H:i" }}</td>
+          <td style="font-size:13px;color:var(--text-muted);white-space:nowrap;">{{ run.finished_at|date:"M j, H:i"|default:"—" }}</td>
+          <td style="font-size:13px;">
+            {% if run.error_message %}
+              <span style="color:var(--danger);" title="{{ run.error_message }}">{{ run.error_message|truncatechars:60 }}</span>
+            {% elif run.total %}
+              {{ run.current }} / {{ run.total }}
+            {% else %}&mdash;{% endif %}
+          </td>
+          <td style="font-size:13px;color:var(--text-muted);">{{ run.triggered_by.username|default:"System / unspecified" }}</td>
+          <td>
+            {% if run.status == 'running' %}
+            <form method="post" action="{% url 'surveillance_cron_force_reset' run.pk %}" style="display:inline;"
+                  onsubmit="return confirm('Force-reset this run? Only do this if you believe the process already died and is no longer actually running.');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secondary btn-sm">Force Reset</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#9881;</div>
+    <h3>No runs yet</h3>
+    <p>Click "Run Now" on any command above to trigger it.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function pollStatus() {
+      fetch("{% url 'surveillance_cron_status' %}")
+        .then((res) => res.json())
+        .then((data) => {
+          if (!data.running) return;
+          const row = document.querySelector('tr[data-command="' + data.command_name + '"]');
+          if (!row) return;
+          const fill = row.querySelector('.cron-progress-bar-fill');
+          const text = row.querySelector('.cron-progress-text');
+          if (fill && data.total) {
+            const pct = Math.min(100, Math.round((data.current / data.total) * 100));
+            fill.style.width = pct + '%';
+          }
+          if (text) {
+            text.textContent = data.current + (data.total ? ' / ' + data.total : '')
+              + (data.current_label ? ' — ' + data.current_label : '');
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (document.querySelector('.cron-progress-bar-fill')) {
+      setInterval(pollStatus, 2000);
+    }
+  })();
+</script>
+{% endblock %}

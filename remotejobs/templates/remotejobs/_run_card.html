@@ -1,0 +1,85 @@
+{# The Remote Jobs refresh: switch steps on or off, then queue them as one background run. #}
+<style>
+  .rj-switch { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); }
+  .rj-switch:last-of-type { border-bottom:0; }
+  .rj-switch input { position:absolute; opacity:0; width:0; height:0; }
+  .rj-slider { flex:0 0 auto; width:38px; height:22px; border-radius:11px; background:var(--border); position:relative;
+               transition:background var(--transition, .18s); cursor:pointer; margin-top:2px; }
+  .rj-slider::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%;
+                      background:#fff; transition:transform .18s; }
+  .rj-switch input:checked + .rj-slider { background:var(--accent); }
+  .rj-switch input:checked + .rj-slider::after { transform:translateX(16px); }
+  .rj-switch input:focus-visible + .rj-slider { outline:2px solid var(--accent); outline-offset:2px; }
+  .rj-switch input:disabled + .rj-slider { opacity:.45; cursor:not-allowed; }
+  .rj-text { flex:1 1 auto; }
+  .rj-text label { cursor:pointer; font-weight:600; font-size:14px; }
+</style>
+<div class="card" id="remotejobs">
+  <div class="card-title"><span class="title-icon">&#127757;</span> Remote Jobs refresh</div>
+  <p class="form-help">
+    Switch on the steps you want, then queue them. They run one after another in the background, always in this order.
+    Only one refresh runs at a time; a second waits its turn. Remotive asks for no more than 4 fetches a day, so the
+    pull step is skipped if it already ran in the last 6 hours.
+  </p>
+  <form method="post" action="{% url 'remotejobs_run_queue' %}">
+    {% csrf_token %}
+    {% for item in remotejobs.switches %}
+    <div class="rj-switch">
+      <input type="checkbox" name="steps" value="{{ item.key }}" id="rj-step-{{ item.key }}"
+             {% if item.checked %}checked{% endif %} {% if item.disabled %}disabled{% endif %}>
+      <label class="rj-slider" for="rj-step-{{ item.key }}" aria-hidden="true"></label>
+      <div class="rj-text">
+        <label for="rj-step-{{ item.key }}">{{ item.label }}</label>
+        <div class="form-help">{{ item.help }}</div>
+        {% if item.model %}<div class="form-help">Model: <code>{{ item.model }}</code></div>{% endif %}
+        {% if item.off_reason %}<div class="form-help"><strong>Off:</strong> {{ item.off_reason }} <a href="{% url 'settings' %}">Settings</a></div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    <div style="display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+      <button type="submit" class="btn btn-primary">Queue run</button>
+      {% if remotejobs.waiting %}<span class="form-help">{{ remotejobs.waiting }} waiting{% if remotejobs.waiting >= remotejobs.max_waiting %} (the most allowed){% endif %}</span>{% endif %}
+      <a href="{% url 'remotejobs_posting_list' %}" class="btn btn-secondary btn-sm">Open Remote Jobs</a>
+    </div>
+  </form>
+
+  {% if remotejobs.runs %}
+  <div class="table-wrap" style="margin-top:16px;">
+    <table>
+      <thead><tr><th>Run</th><th>Status</th><th>Steps</th><th></th></tr></thead>
+      <tbody>
+      {% for run in remotejobs.runs %}
+        <tr>
+          <td style="white-space:nowrap;font-size:13px;">{{ run.created_at|date:"M j, H:i" }}</td>
+          <td>
+            {% if run.state == 'running' %}<span class="badge badge-blue">Running</span>{% if run.progress_label %}<div class="form-help">{{ run.progress_label }}</div>{% endif %}
+            {% elif run.state == 'queued' %}<span class="badge badge-yellow">Waiting</span>
+            {% elif run.state == 'succeeded' %}<span class="badge badge-green">Done</span>
+            {% elif run.state == 'failed' %}<span class="badge badge-red">Failed</span>
+            {% elif run.state == 'stopped' %}<span class="badge badge-gray">Stopped</span>
+            {% else %}<span class="badge badge-gray">Starting</span>{% endif %}
+            {% if run.cron_job_run.error_message and run.state != 'succeeded' %}<div class="form-help" style="max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere;">{{ run.cron_job_run.error_message|truncatechars:240 }}</div>{% endif %}
+          </td>
+          <td style="font-size:13px;">
+            {% if run.results %}
+              {% for result in run.results %}
+                <div>
+                  <span class="badge {% if result.status == 'done' %}badge-green{% elif result.status == 'failed' %}badge-red{% else %}badge-gray{% endif %}">{{ result.status }}</span>
+                  {{ result.step }}{% if result.detail %}<span class="form-help"> &mdash; {{ result.detail }}</span>{% endif %}
+                </div>
+              {% endfor %}
+            {% else %}{{ run.step_labels|join:" → " }}{% endif %}
+          </td>
+          <td>
+            {% if run.state == 'queued' %}
+            <form method="post" action="{% url 'remotejobs_run_cancel' run.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Remove</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="form-help">Refresh this page to see progress. A running refresh also appears in the list below, where you can stop it.</p>
+  {% endif %}
+</div>

@@ -1,0 +1,64 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Analysis History — QuickResume{% endblock %}
+{% block page_title %}Prompt Analysis History{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'analyze_prompt_performance' %}" class="btn btn-primary btn-sm">&#129302; Run New Analysis</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128202;</span> Past Analysis Reports</div>
+  {% if reports %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model Used</th>
+          <th>Resumes Reviewed</th>
+          <th>Tokens</th>
+          <th>Cost</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for report in reports %}
+        <tr>
+          <td>
+            <span class="badge badge-purple" style="font-size:10px;">
+              {{ report.model_used|truncate_chars:28 }}
+            </span>
+          </td>
+          <td>{{ report.resume_count }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ report.total_tokens|intcomma }}</td>
+          <td>{{ report.cost_usd|format_cost }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">
+            {{ report.created_at|date:"M j, Y g:i A" }}
+          </td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{% url 'prompt_analysis_detail' report.pk %}" class="btn btn-secondary btn-sm">View</a>
+            <form method="post" action="{% url 'prompt_analysis_delete' report.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete this analysis report? This cannot be undone.')">&#10005; Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128202;</div>
+    <h3>No analysis reports yet</h3>
+    <p>Run an analysis to get AI-generated suggestions for improving your master prompt.</p>
+    <br>
+    <a href="{% url 'analyze_prompt_performance' %}" class="btn btn-primary">&#129302; Run Analysis</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,15 +1,23 @@
 {% extends "resume/base.html" %}
 {% load resume_filters %}
 
-{% block title %}Resume — {{ resume.job_description.title }} — QuickResume{% endblock %}
+{% block title %}Resume — {{ resume.application.job_description.title }} — QuickResume{% endblock %}
 {% block page_title %}Tailored Resume{% endblock %}
 
 {% block topbar_actions %}
+  <form method="post" action="{% url 'export_resume_packet' resume.pk %}" style="display:inline;">{% csrf_token %}<input type="hidden" name="version" value="{{ resume.revision_number }}"><button class="btn btn-success btn-sm">Export approved resume packet</button></form>
+  <a href="{% url 'tailoring_editor' resume.pk %}" class="btn btn-secondary btn-sm">Section editor</a>
+  <a href="{% url 'claim_review' resume.pk %}" class="btn btn-secondary btn-sm">Claim review{% if claims_approved %} · Approved{% endif %}</a>
+  <a href="{% url 'resume_history' resume.pk %}" class="btn btn-secondary btn-sm">Revision {{ resume.revision_number }} · History</a>
   <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">&larr; All Resumes</a>
   <a href="{% url 'tailored_resume_edit' resume.pk %}" class="btn btn-secondary btn-sm">&#9998; Edit</a>
-  {% if resume.pdf_file %}
+  <a href="{% url 'resume_designer' resume.pk %}" class="btn btn-primary btn-sm">&#127912; Templates</a>
+  {% if resume.pdf_file and not resume.pdf_is_stale %}
   <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success btn-sm">&#8595; Download PDF</a>
   {% endif %}
+  <a href="{% url 'ats_report' resume.pk %}" class="btn btn-secondary btn-sm">
+    &#9673; Parse check{% if resume.ats_score is not None %} · {{ resume.ats_score }}{% endif %}
+  </a>
   <form method="post" action="{% url 'regenerate_pdf' resume.pk %}" style="display:inline;">
     {% csrf_token %}
     <button type="submit" class="btn btn-secondary btn-sm">&#8635; Regenerate PDF</button>
@@ -22,6 +30,11 @@
 {% endblock %}
 
 {% block content %}
+{% if resume.pdf_is_stale %}
+<div class="alert alert-info">The PDF describes an earlier revision. Regenerate it before downloading or recording submission. Earlier PDFs remain in <a href="{% url 'resume_history' resume.pk %}">revision history</a>.</div>
+{% elif resume.pdf_file and resume.pdf_revision_number is None %}
+<div class="alert alert-info">This is a legacy PDF: its relationship to the saved text has not been verified. Regenerate it to bind a new PDF and checks to this revision.</div>
+{% endif %}
 <div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;">
 
   <!-- Resume Content -->
@@ -31,8 +44,18 @@
         <span><span class="title-icon">&#128196;</span> Resume Content</span>
         <span style="font-size:12px;color:var(--text-muted);">{{ resume.content|length|intcomma }} characters</span>
       </div>
-      <form method="post" action="{% url 'quick_save_resume_content' resume.pk %}">
+      <div class="resume-view-tabs">
+        <button type="button" class="resume-view-tab active" id="rv-tab-preview" onclick="showResumeView('preview')">&#128065; Preview</button>
+        <button type="button" class="resume-view-tab" id="rv-tab-edit" onclick="showResumeView('edit')">&#9998; Edit</button>
+      </div>
+
+      <div id="rv-preview">
+        {{ resume.content|render_resume }}
+      </div>
+
+      <form method="post" action="{% url 'quick_save_resume_content' resume.pk %}" id="rv-edit" style="display:none;">
         {% csrf_token %}
+        <input type="hidden" name="expected_version" value="{{ resume.revision_number }}">
         <textarea name="content" class="resume-content-block form-control monospace" style="width: 100%; min-height: 800px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; resize: vertical;">{{ resume.content }}</textarea>
         <div style="margin-top: 12px; text-align: right;">
           <button type="submit" class="btn btn-primary">Save Content</button>
@@ -43,11 +66,14 @@
     <!-- Assessment Section -->
     {% if resume.assessment %}
     <div class="card">
-      <div class="card-title"><span class="title-icon">&#128270;</span> Fit Assessment</div>
+      <div class="card-title"><span class="title-icon">&#128270;</span> Original Generation Assessment</div>
+      {% if resume.revision_number > 1 %}<p class="form-help">This assessment describes the original generated draft, before manual revisions.</p>{% endif %}
       <div style="white-space:pre-wrap;font-size:14px;line-height:1.8;color:var(--text);">{{ resume.assessment }}</div>
     </div>
     {% endif %}
 
+    <p><a href="{% url 'cover_letter_editor' resume.pk %}" class="btn btn-secondary">Cover-letter editor · History · Application packet</a></p>
+    <p><a href="{% url 'interview_prep' resume.pk %}" class="btn btn-secondary">Interview prep</a></p>
     <!-- Cover Letter Section -->
     <div class="card">
       <div class="card-title" style="justify-content:space-between;">
@@ -59,7 +85,7 @@
               {% csrf_token %}
               <input type="hidden" name="model_id" value="{{ primary_model }}">
               <button type="submit" class="btn btn-secondary btn-sm"
-                onclick="return confirm('Regenerate cover letter? This will replace the current one.')">
+                onclick="return confirm('Generate a new cover-letter revision? Earlier versions remain in history.')">
                 &#8635; Regenerate
               </button>
             </form>
@@ -73,6 +99,8 @@
       </div>
 
       {% if cover_letter %}
+        {% if cover_letter.pdf_file and cover_letter.pdf_revision_number is None %}<p>Legacy PDF: correspondence to the saved letter has not been verified. Render a new PDF in the cover-letter editor.</p>{% endif %}
+        {% if not cover_letter.pdf_file %}<p>No current PDF. Render the saved letter from the cover-letter editor.</p>{% endif %}
         {% if cover_letter.gaps_identified %}
         <details style="margin-bottom:16px;">
           <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);padding:6px 0;">
@@ -94,11 +122,11 @@
       {% else %}
         <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">
           No cover letter yet.
-          {% if utility_model %}
-            The utility model (<code>{{ utility_model }}</code>) will first identify gaps between
-            your resume and the JD, then the primary model will write a letter that bridges them.
+          {% if primary_model %}
+            The primary model (<code>{{ primary_model }}</code>) will write it from this tailored
+            resume and the job description.
           {% else %}
-            Set a <a href="{% url 'settings' %}">utility model</a> to enable gap analysis before writing.
+            Set a <a href="{% url 'settings' %}">primary model</a> to generate one.
           {% endif %}
         </p>
         <form method="post" action="{% url 'generate_cover_letter' resume.pk %}"
@@ -204,19 +232,100 @@
     <div class="card">
       <div class="card-title"><span class="title-icon">&#128203;</span> Job Details</div>
       <div style="font-size:14px;line-height:2;">
-        <div><span style="color:var(--text-muted);">Title:</span> <strong>{{ resume.job_description.title }}</strong></div>
-        {% if resume.job_description.company %}
-        <div><span style="color:var(--text-muted);">Company:</span> {{ resume.job_description.company }}</div>
+        {% with jd=resume.application.job_description %}
+        <div><span style="color:var(--text-muted);">Title:</span> <strong>{{ jd.title }}</strong></div>
+        {% if jd.company %}
+        <div><span style="color:var(--text-muted);">Company:</span> {{ jd.company }}</div>
         {% endif %}
-        {% if resume.job_description.url %}
+        {% if jd.url %}
         <div>
           <span style="color:var(--text-muted);">Posting:</span>
-          <a href="{{ resume.job_description.url }}" target="_blank">View &#8599;</a>
+          <a href="{{ jd.url }}" target="_blank">View &#8599;</a>
         </div>
         {% endif %}
-        <div><span style="color:var(--text-muted);">Added:</span> {{ resume.job_description.created_at|date:"M j, Y" }}</div>
+        <div><span style="color:var(--text-muted);">Added:</span> {{ jd.created_at|date:"M j, Y" }}</div>
+        {% endwith %}
       </div>
     </div>
+
+    <!-- Parse check + JD coverage -->
+    {% if ats %}
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#9673;</span> Parse Check</span>
+        <a href="{% url 'ats_report' resume.pk %}" style="font-size:12px;">Full report &rarr;</a>
+      </div>
+      <div style="font-size:14px;line-height:1.9;">
+        <div>
+          <span style="font-size:26px;font-weight:700;">{{ ats.score }}</span>
+          <span style="color:var(--text-muted);font-size:13px;">/100</span>
+        </div>
+        <div style="color:var(--text-muted);font-size:12px;">
+          {{ ats.passed_checks }} of {{ ats.applicable_checks }} applicable checks passed
+          {% if ats.skipped_checks %}· {{ ats.skipped_checks }} could not run{% endif %}
+        </div>
+        {% if ats.capped_by %}
+        <div style="color:var(--danger);font-size:12px;margin-top:6px;">
+          Capped by {% for code in ats.capped_by %}{{ code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+        <div style="color:var(--text-muted);font-size:11px;margin-top:8px;line-height:1.5;">
+          Measures whether software can read the file. Not a prediction of any hiring outcome.
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if jd_coverage and jd_coverage.total_terms %}
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#127919;</span> JD Coverage</div>
+      <div style="font-size:14px;line-height:1.9;">
+        <div>
+          <span style="font-size:26px;font-weight:700;">{{ jd_coverage.matched_count }}</span>
+          <span style="color:var(--text-muted);font-size:13px;">of {{ jd_coverage.total_terms }} terms</span>
+        </div>
+        {% if jd_coverage.missing_terms and keyword_gaps %}
+        {% if keyword_gaps.rewordable %}
+        <div style="color:var(--text-muted);font-size:12px;margin:8px 0 6px;">
+          Your master resume already supports these. Work them into the wording
+          (coverage {{ keyword_gaps.current_pct }}% &rarr; up to {{ keyword_gaps.potential_pct }}%):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          {% for term in keyword_gaps.rewordable %}
+          <span style="font-size:12px;padding:3px 8px;border-radius:12px;border:1px solid var(--success);color:var(--success);">{{ term }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if keyword_gaps.gaps %}
+        <div style="color:var(--text-muted);font-size:12px;margin:10px 0 6px;">
+          Your master resume never mentions these. Add them only if they are true and you can back them up:
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          {% for term in keyword_gaps.gaps %}
+          <span style="font-size:12px;padding:3px 8px;border-radius:12px;border:1px solid var(--warning);color:var(--warning);">{{ term }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% elif jd_coverage.missing_terms %}
+        <div style="color:var(--text-muted);font-size:12px;margin:8px 0 6px;">
+          The posting asks for these and the resume does not mention them:
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          {% for term in jd_coverage.missing_terms %}
+          <span style="font-size:12px;padding:3px 8px;border-radius:12px;border:1px solid var(--warning);color:var(--warning);">{{ term }}</span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="color:var(--success);font-size:12px;margin-top:8px;">
+          Every selected term from the posting appears in the resume.
+        </div>
+        {% endif %}
+        <div style="color:var(--text-muted);font-size:11px;margin-top:10px;line-height:1.5;">
+          Counted separately from the parse score — these measure different things.
+        </div>
+      </div>
+    </div>
+    {% endif %}
 
     <!-- Generation Info -->
     <div class="card">
@@ -225,6 +334,7 @@
         <div>
           <span style="color:var(--text-muted);">Model:</span><br>
           <span class="badge badge-purple" style="font-size:11px;">{{ resume.model_used }}</span>
+          {% if resume.generation_method == 'new' %}<span class="badge badge-green" style="font-size:11px;" title="Built from the fact base">new method</span>{% endif %}
         </div>
         <div style="margin-top:8px;">
           <span style="color:var(--text-muted);">Prompt tokens:</span>
@@ -273,18 +383,44 @@
     <!-- PDF Status -->
     <div class="card">
       <div class="card-title"><span class="title-icon">&#128196;</span> PDF</div>
-      {% if resume.pdf_file %}
+      {% if resume.pdf_is_stale %}
+        <p>The PDF is out of date. Regenerate it for revision {{ resume.revision_number }}.</p>
+      {% elif resume.pdf_file %}
         <p style="color:var(--success);font-size:13px;margin-bottom:10px;">&#10003; PDF available</p>
-        {% if resume.qa_passed is not None %}
-          {% if resume.qa_passed %}
+        {% if resume.qa_status %}
+          {% if resume.qa_status == 'passed' %}
             <div style="display:inline-flex;align-items:center;gap:6px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
               &#10003; QA Passed
             </div>
-          {% else %}
+          {% elif resume.qa_status == 'failed' %}
             <div style="display:inline-flex;align-items:center;gap:6px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
               &#10007; QA Failed
             </div>
+          {% elif resume.qa_status == 'flagged' %}
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
+              &#9888; Formatting issues &mdash; review
+            </div>
+          {% else %}
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;margin-bottom:10px;">
+              ? QA Inconclusive
+            </div>
           {% endif %}
+
+          {% if resume.qa_notes %}
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.55;margin:0 0 10px;white-space:pre-line;">
+            {% if resume.qa_status == 'inconclusive' %}
+              The checker did not answer in a form this could read, so nothing is known
+              either way about the resume. It replied:
+            {% endif %}
+            {% if resume.qa_status == 'flagged' or 'Formatting issues:' in resume.qa_notes %}{{ resume.qa_notes }}{% else %}&ldquo;{{ resume.qa_notes }}&rdquo;{% endif %}
+          </p>
+          {% endif %}
+
+          <p style="font-size:11px;color:var(--text-muted);line-height:1.5;margin:0 0 10px;">
+            {% if resume.qa_model %}{{ resume.qa_model }} read the resume text{% else %}Read the resume text{% endif %},
+            not the rendered PDF. For the file itself, see the
+            <a href="{% url 'ats_report' resume.pk %}">parse check</a>.
+          </p>
         {% endif %}
         <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success" style="width:100%;text-align:center;">
           &#8595; Download PDF
@@ -304,7 +440,53 @@
     <div class="card">
       <div class="card-title"><span class="title-icon">&#9889;</span> Actions</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <a href="{% url 'generate_resume' %}?jd={{ resume.job_description.pk }}" class="btn btn-primary">
+        {% if resume.pdf_file and not resume.pdf_is_stale %}
+        <button type="button" id="share-pdf-btn" class="btn btn-primary"
+                data-url="{% url 'download_pdf' resume.pk %}"
+                data-title="{{ resume.application.job_description.title|escapejs }}">
+          &#9993; Email resume (attach PDF)
+        </button>
+        <p id="share-pdf-msg" style="font-size:12px;color:var(--text-muted);margin:0;"></p>
+        <script>
+        (function () {
+          var btn = document.getElementById('share-pdf-btn');
+          var msg = document.getElementById('share-pdf-msg');
+          btn.addEventListener('click', async function () {
+            btn.disabled = true;
+            msg.textContent = 'Preparing PDF…';
+            try {
+              var resp = await fetch(btn.dataset.url, {credentials: 'same-origin'});
+              if (!resp.ok) throw new Error('Could not load the PDF (' + resp.status + ').');
+              var blob = await resp.blob();
+              var cd = resp.headers.get('Content-Disposition') || '';
+              var m = cd.match(/filename="([^"]+)"/);
+              var name = m ? m[1] : 'resume.pdf';
+              var file = new File([blob], name, {type: 'application/pdf'});
+              var subject = 'Application: ' + btn.dataset.title;
+              if (navigator.canShare && navigator.share && navigator.canShare({files: [file]})) {
+                await navigator.share({files: [file], title: subject, text: subject});
+                msg.textContent = '';
+              } else {
+                // No file sharing (e.g. plain http): download, then open a mail draft to attach it to.
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                msg.textContent = 'Saved ' + name + '. Attach it in the email that opens (this page needs HTTPS to attach automatically).';
+                window.location.href = 'mailto:?subject=' + encodeURIComponent(subject);
+              }
+            } catch (e) {
+              msg.textContent = e.name === 'AbortError' ? '' : (e.message || 'Sharing failed — use Download instead.');
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        })();
+        </script>
+        {% endif %}
+        <a href="{% url 'generate_resume' %}?jd={{ resume.application.job_description.pk }}" class="btn btn-primary">
           &#10024; Re-generate for Same Job
         </a>
         <a href="{% url 'generate_resume' %}" class="btn btn-secondary">
@@ -326,6 +508,14 @@
       document.getElementById('cl-btn').textContent = 'Generating…';
       document.getElementById('cl-loading').style.display = 'block';
     });
+  }
+
+  function showResumeView(view) {
+    var isPreview = view === 'preview';
+    document.getElementById('rv-preview').style.display = isPreview ? '' : 'none';
+    document.getElementById('rv-edit').style.display = isPreview ? 'none' : '';
+    document.getElementById('rv-tab-preview').classList.toggle('active', isPreview);
+    document.getElementById('rv-tab-edit').classList.toggle('active', !isPreview);
   }
 </script>
 {% endblock %}

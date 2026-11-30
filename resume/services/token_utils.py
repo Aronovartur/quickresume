@@ -2,6 +2,7 @@
 Token-reduction utilities — no LLM calls, pure string processing.
 Run these on content before sending to any model.
 """
+import difflib
 import re
 
 
@@ -40,6 +41,23 @@ def compress_resume(text: str) -> str:
     # Collapse blank lines that sit between two bullet lines
     text = re.sub(r'(^- .+)\n\n(- )', r'\1\n\2', text, flags=re.MULTILINE)
     return text
+
+
+def diff_against_master(master_text: str, tailored_text: str, context: int = 2) -> str:
+    """
+    Compact unified diff of a tailored resume against its master resume.
+    Tailored resumes mostly repeat their master's wording, so a diff carries
+    the same analytical signal (what the model actually changed) as the full
+    text at a fraction of the tokens. Falls back to full text when there's no
+    shared structure worth diffing (e.g. wildly different lengths).
+    """
+    master_lines = master_text.splitlines()
+    tailored_lines = tailored_text.splitlines()
+    diff_lines = list(difflib.unified_diff(master_lines, tailored_lines, lineterm='', n=context))
+    diff_body = '\n'.join(diff_lines[2:])  # drop the --- / +++ file-header lines
+    if len(diff_body) >= len(tailored_text):
+        return tailored_text
+    return diff_body
 
 
 def token_estimate(text: str) -> int:

@@ -1,0 +1,37 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Bulk Import Job Descriptions — QuickResume{% endblock %}
+{% block page_title %}Bulk Import Job Descriptions{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:760px;">
+  <div class="card-title"><span class="title-icon">&#128229;</span> Bulk Import Job Descriptions</div>
+
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    Upload (or paste) a JSON array of objects with <code>title</code>, <code>company</code>,
+    <code>content</code> (required) and <code>url</code>. Up to 500 per import. Rows whose URL already
+    matches one of your saved job descriptions are skipped, so re-importing the same file is safe.
+    Role/category inference and the LLM fit assessment aren't run during import; use the
+    <code>infer_job_roles</code>, <code>infer_job_categories</code> and <code>backfill_fit_assessment</code>
+    commands to fill those in afterwards.
+  </p>
+
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div class="form-group" style="margin-bottom:14px;">
+      <label class="form-label" for="{{ form.json_file.id_for_label }}">{{ form.json_file.label }}</label>
+      {{ form.json_file }}
+    </div>
+    <div class="form-group" style="margin-bottom:18px;">
+      <label class="form-label" for="{{ form.json_text.id_for_label }}">{{ form.json_text.label }}</label>
+      {{ form.json_text }}
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg">&#10003; Import</button>
+  </form>
+</div>
+{% endblock %}

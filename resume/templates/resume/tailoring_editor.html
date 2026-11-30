@@ -1,0 +1,41 @@
+{% extends "resume/base.html" %}
+{% block title %}Section Editor — QuickResume{% endblock %}
+{% block page_title %}Section Editor · Revision {{ revision.number }}{% endblock %}
+{% block topbar_actions %}<a class="btn btn-secondary" href="{% url 'tailored_resume_detail' resume.pk %}">Resume</a><a class="btn btn-secondary" href="{% url 'resume_history' resume.pk %}">Revision history</a><a class="btn btn-secondary" href="{% url 'claim_review' resume.pk %}">Claim review</a>{% endblock %}
+{% block content %}
+<p>Compare your source, job requirements and draft. Propose one section change at a time; review its difference before accepting it. Text outside the selected section stays unchanged. Manual proposals make no model calls. AI suggestions use the model you choose below.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+<div class="card"><h3>Source resume</h3><p>{% if source_captured %}Captured at generation{% else %}Current source — original snapshot unavailable{% endif %}</p><pre style="white-space:pre-wrap;max-height:500px;overflow:auto;">{{ source|default:"Source unavailable" }}</pre></div>
+<div class="card"><h3>Job description</h3><p>{% if job_captured %}Captured at generation{% else %}Current posting — original snapshot unavailable{% endif %}</p><pre style="white-space:pre-wrap;max-height:500px;overflow:auto;">{{ job }}</pre></div>
+<div class="card"><h3>Current draft</h3><pre style="white-space:pre-wrap;max-height:500px;overflow:auto;">{{ revision.content }}</pre></div>
+</div>
+<div class="card"><h3>Propose a change: {{ selected.title }}</h3>
+<p>Load a section to edit: {% for row in rows %}<a href="?section={{ row.index }}">{{ row.title }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+<p>Keep the heading and formatting markers. An empty replacement removes the section. Explain how the change fits the job and what supports its claims; linked evidence is preserved as a snapshot, not treated as factual verification.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Save proposal for review</button></form></div>
+<div class="card"><h3>Ask AI to suggest a change: {{ selected.title }}</h3>
+<p>The selected section, source resume, job description, editing request and selected evidence are sent to this model. Use an <code>ollama/</code> model ID for local generation, or a synchronous OpenRouter model. Review every suggested fact before accepting; other sections are preserved.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate">{{ ai_form.as_p }}<button class="btn btn-primary">Generate section suggestion</button></form>
+</div>
+{% if suggestion_requests %}<div class="card"><h3>Recent AI requests</h3><p>Refresh this page for results. Manage running requests in <a href="{% url 'background_work' %}">Background Work</a>. Unfinished requests are never automatically sent again.</p>
+{% for suggestion in suggestion_requests %}<div style="margin-bottom:20px;">
+<strong>{{ suggestion.inputs.section.title }} · {{ suggestion.model_id }}</strong> · Revision {{ suggestion.revision.number }} · {{ suggestion.created_at }}
+<p>{% if suggestion.proposal_id %}Proposal ready below.{% elif suggestion.finished_at %}Previously completed; proposal no longer available.{% elif suggestion.worker %}Worker: {{ suggestion.worker.get_status_display }}{% else %}Worker not started.{% endif %}</p>
+{% if suggestion.error %}<p class="alert alert-warning">{{ suggestion.error }}</p>{% endif %}
+{% if suggestion.response_saved_at %}<details><summary>Saved model response</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ suggestion.response.content }}</pre></details>{% if not suggestion.finished_at %}<form method="post" action="{% url 'recover_section_suggestion' resume.pk suggestion.pk %}">{% csrf_token %}<button class="btn btn-secondary">Recover saved response without a model call</button></form>{% endif %}{% elif suggestion.started_at %}<p>No response saved yet. If the worker has stopped, completion and cost may be uncertain; a new request may incur another charge.</p>{% endif %}
+</div>{% endfor %}</div>{% endif %}
+{% for proposal in page %}<div class="card">
+<h3>{{ proposal.section_title }} · {{ proposal.get_status_display }}</h3><p>Based on revision {{ proposal.revision.number }} · {{ proposal.created_at }}</p>
+<p style="white-space:pre-wrap">{{ proposal.rationale }}</p>
+{% for item in proposal.evidence %}<details><summary>Evidence: {{ item.title }}</summary><p>{{ item.statement }}</p>{% if item.source.quote %}<blockquote>{{ item.source.quote }}</blockquote>{% else %}<p>Self-attested statement.</p>{% endif %}</details>{% empty %}<p>No library evidence linked. Review the factual basis before accepting.</p>{% endfor %}
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ proposal.diff|default:"Formatting-only change (line endings or trailing whitespace)." }}</pre>
+<details><summary>Full proposed section</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ proposal.replacement|default:"Section will be removed." }}</pre></details>
+<form method="post" action="{% url 'tailoring_decision' resume.pk proposal.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ revision.number }}">
+{% if proposal.rebased %}<p>The target section is unchanged. Accepting updates only that section in the current revision and preserves other edits.</p>{% endif %}
+{% if proposal.accepted_base_revision %}<p>Applied to revision {{ proposal.accepted_base_revision.number }}, creating revision {{ proposal.result_revision.number }}.{% if proposal.undo_revision %} Undone in revision {{ proposal.undo_revision.number }}.{% endif %}</p>{% endif %}
+{% if proposal.can_accept %}<button class="btn btn-primary" name="action" value="accept">Accept change</button>{% endif %}
+{% if proposal.status == 'pending' %}<button class="btn btn-secondary" name="action" value="reject">Reject</button>{% if not proposal.can_accept %}<p>The target section changed or cannot be uniquely located. Create a fresh proposal from the current section.</p>{% endif %}{% endif %}
+{% if proposal.can_undo %}<button class="btn btn-secondary" name="action" value="undo">Undo this change</button>{% elif proposal.status == 'accepted' %}<p>The applied section changed or cannot be uniquely located. Inspect earlier text in revision history.</p>{% endif %}
+</form></div>{% empty %}<p>No section proposals yet.</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+{% endblock %}

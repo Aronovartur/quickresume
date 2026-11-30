@@ -1,0 +1,261 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Parse check — {{ resume.application.job_description.title }} — QuickResume{% endblock %}
+{% block page_title %}Parse check{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">&larr; Back to resume</a>
+  <form method="post" action="{% url 'ats_run' resume.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-sm">&#8635; Re-run check</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<style>
+  .ats-header {
+    display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 20px;
+  }
+  .ats-score { font-size: 52px; font-weight: 700; line-height: 1; }
+  .ats-score small { font-size: 18px; color: var(--text-muted); font-weight: 400; }
+  .ats-header-body { flex: 1 1 320px; min-width: 0; }
+  .ats-denominator { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .ats-capped {
+    margin-top: 10px; padding: 8px 12px; border-radius: var(--radius);
+    background: rgba(224,82,96,.10); border: 1px solid var(--danger);
+    font-size: 13px;
+  }
+  .ats-disclaimer {
+    font-size: 12px; color: var(--text-muted); line-height: 1.55; margin-top: 12px;
+  }
+  .ats-section { margin-bottom: 26px; }
+  .ats-section > h2 {
+    font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--text-muted); margin: 0 0 12px;
+  }
+  .cat-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 13px; }
+  .cat-label { flex: 0 0 110px; text-transform: capitalize; }
+  .cat-track {
+    flex: 1 1 auto; min-width: 60px; display: block;
+    height: 14px; border-radius: 3px; overflow: hidden;
+    background: var(--bg-hover);
+  }
+  .cat-bar { display: block; height: 100%; }
+  .cat-meta { flex: 0 0 190px; text-align: right; color: var(--text-muted); font-size: 12px; }
+  .finding {
+    border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 10px; background: var(--bg-card);
+  }
+  .finding.blocker { border-left-color: var(--danger); }
+  .finding.warning { border-left-color: var(--warning); }
+  .finding.tip     { border-left-color: var(--info); }
+  .finding-head {
+    display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px;
+  }
+  .finding-code { font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-muted); }
+  .badge {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700;
+    padding: 2px 6px; border-radius: 3px;
+  }
+  .badge.blocker { background: rgba(224,82,96,.15);  color: var(--danger); }
+  .badge.warning { background: rgba(246,166,35,.15); color: var(--warning); }
+  .badge.tip     { background: rgba(56,189,248,.15); color: var(--info); }
+  .finding-meaning { font-size: 14px; margin-bottom: 4px; }
+  .finding-action  { font-size: 13px; color: var(--text-muted); }
+  .finding-evidence {
+    font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-muted);
+    margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--border);
+  }
+  .ats-tips-note, .ats-empty {
+    font-size: 13px; color: var(--text-muted); line-height: 1.55; margin-bottom: 12px;
+  }
+  details.skipped > summary { cursor: pointer; font-size: 13px; color: var(--text-muted); }
+  .skipped-row { font-size: 12px; color: var(--text-muted); padding: 4px 0 4px 16px; }
+  .skipped-row code { font-family: ui-monospace, monospace; }
+  .jd-summary { display: flex; gap: 20px; flex-wrap: wrap; align-items: baseline;
+                margin-bottom: 12px; }
+  .jd-headline { font-size: 22px; font-weight: 700; }
+  .term-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .term {
+    font-size: 12px; padding: 3px 8px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--bg-card);
+  }
+  .term.missing { border-color: var(--warning); color: var(--warning); }
+  .term.matched { border-color: var(--success); color: var(--success); }
+  .jd-note { font-size: 12px; color: var(--text-muted); line-height: 1.55; margin-top: 10px; }
+</style>
+
+{% if not report %}
+  <div class="ats-header">
+    <div class="ats-header-body">
+      <p class="ats-empty">
+        No parse check has been run for this resume yet. Use <strong>Re-run check</strong> above —
+        it reads the PDF directly and costs nothing.
+      </p>
+    </div>
+  </div>
+{% else %}
+
+<div class="ats-header">
+  <div class="ats-score">{{ report.score }}<small>/100</small></div>
+  <div class="ats-header-body">
+    <div><strong>{{ resume.application.job_description.title }}</strong></div>
+    <div class="ats-denominator">
+      {{ report.passed_checks }} of {{ report.applicable_checks }} applicable checks passed
+      {% if report.skipped_checks %}
+        · {{ report.skipped_checks }} could not run
+      {% endif %}
+      · engine v{{ report.engine_version }} · {{ report.created_at|date:"j M Y, H:i" }}
+    </div>
+
+    {% if report.capped_by %}
+    <div class="ats-capped">
+      Capped at {{ report.score }} by
+      {% for code in report.capped_by %}<code>{{ code }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
+      A blocking issue puts a ceiling on the total rather than merely deducting from it.
+    </div>
+    {% endif %}
+
+    <p class="ats-disclaimer">
+      This measures whether software can recover the facts on the page. It does not predict what
+      any employer or applicant tracking system will do with the file.
+    </p>
+  </div>
+</div>
+
+<div class="ats-section">
+  <h2>Categories</h2>
+  {% for category in report.categories %}
+  <div class="cat-row">
+    <span class="cat-label">{{ category.category }}</span>
+    <span class="cat-track">
+      <span class="cat-bar" style="width: {{ category.score }}%;
+        background: {% if category.score >= 90 %}var(--success){% elif category.score >= 60 %}var(--warning){% else %}var(--danger){% endif %};"></span>
+    </span>
+    <span class="cat-meta">
+      {{ category.score }}/100 · weight {{ category.weight }} ·
+      {{ category.passed_checks }} of {{ category.applicable_checks }} passed
+    </span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="ats-section">
+  <h2>Findings</h2>
+  {% for finding in report.findings %}
+  <div class="finding {{ finding.severity }}">
+    <div class="finding-head">
+      <span class="badge {{ finding.severity }}">{{ finding.severity }}</span>
+      <span class="finding-code">{{ finding.code }}</span>
+      <span class="finding-code">{{ finding.category }}</span>
+    </div>
+    <div class="finding-meaning">{{ finding.meaning }}</div>
+    <div class="finding-action">{{ finding.action }}</div>
+    {% if finding.findings %}
+    <div class="finding-evidence">
+      {% for evidence in finding.findings %}<div>{{ evidence }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% empty %}
+  <p class="ats-empty">Nothing failed. Every applicable check passed.</p>
+  {% endfor %}
+</div>
+
+{% if report.tips %}
+<div class="ats-section">
+  <h2>Advice</h2>
+  <p class="ats-tips-note">
+    These are preferences, not defects, and none of them moves the score above.
+  </p>
+  {% for tip in report.tips %}
+  <div class="finding tip">
+    <div class="finding-head">
+      <span class="badge tip">tip</span>
+      <span class="finding-code">{{ tip.code }}</span>
+      <span class="finding-code">{{ tip.category }}</span>
+    </div>
+    <div class="finding-meaning">{{ tip.meaning }}</div>
+    <div class="finding-action">{{ tip.action }}</div>
+    {% if tip.findings %}
+    <div class="finding-evidence">
+      {% for evidence in tip.findings %}<div>{{ evidence }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if report.skipped %}
+<div class="ats-section">
+  <h2>Checks that could not run</h2>
+  <details class="skipped">
+    <summary>
+      {{ report.skipped|length }} check{{ report.skipped|length|pluralize }} could not run
+      ({{ report.skipped_checks }} of them scored; the rest are advice, which never counts).
+      This is what makes the denominator above honest.
+    </summary>
+    {% for row in report.skipped %}
+    <div class="skipped-row"><code>{{ row.code }}</code> — {{ row.reason_label }}</div>
+    {% endfor %}
+  </details>
+</div>
+{% endif %}
+
+{% if jd_coverage %}
+<div class="ats-section">
+  <h2>Job description coverage</h2>
+  <div class="jd-summary">
+    <span class="jd-headline">{{ jd_coverage.matched_count }} of {{ jd_coverage.total_terms }} terms</span>
+    <span class="ats-denominator">
+      {% widthratio jd_coverage.weighted_coverage 1 100 %}% by weight — the more important a term
+      is to this posting, the more it counts.
+    </span>
+  </div>
+
+  {% if jd_coverage.missing_terms %}
+  <div style="margin-bottom:14px;">
+    <div class="ats-denominator" style="margin-bottom:6px;">This posting asks for these, and the resume does not mention them:</div>
+    <div class="term-list">
+      {% for term in jd_coverage.missing_terms %}<span class="term missing">{{ term }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if jd_coverage.matched_terms %}
+  <div>
+    <div class="ats-denominator" style="margin-bottom:6px;">Matched:</div>
+    <div class="term-list">
+      {% for term in jd_coverage.matched_terms %}<span class="term matched">{{ term }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if jd_coverage.stuffed_terms %}
+  <div style="margin-top:14px;">
+    <div class="ats-denominator" style="margin-bottom:6px;">Repeated far more than the posting itself uses them:</div>
+    <div class="term-list">
+      {% for term in jd_coverage.stuffed_terms %}<span class="term missing">{{ term }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if jd_coverage.document_has_hidden_text %}
+  <p class="jd-note">
+    This file draws text a reader cannot see. Which terms matched invisibly is not knowable from
+    the file alone, so this is reported about the document, not about any term above.
+  </p>
+  {% endif %}
+
+  <p class="jd-note">
+    Coverage is not part of the score. One measures whether software can read the file; the other
+    measures whether this posting's vocabulary appears in it. They are different questions.
+  </p>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

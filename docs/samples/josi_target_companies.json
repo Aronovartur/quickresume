@@ -1,0 +1,602 @@
+[
+  {
+    "name": "Vercel",
+    "city": "",
+    "province": "",
+    "description": "DevTools / Cloud, 500+ employees. Canada: Remote. Creators of Next.js; sells directly to FE devs. Pivot role: Sales Engineer, CSM (potential: High). JobOSI rank #1."
+  },
+  {
+    "name": "Netlify",
+    "city": "",
+    "province": "",
+    "description": "DevTools / Cloud, 500+ employees. Canada: Remote. Pioneer of Jamstack; highly technical sales motion. Pivot role: Support Engineer, SE (potential: High). JobOSI rank #2."
+  },
+  {
+    "name": "GitLab",
+    "city": "",
+    "province": "",
+    "description": "DevOps, 2,000+ employees. Canada: Remote (All-Remote). Selling SDLC tools requires dev experience. Pivot role: Solutions Architect (potential: High). JobOSI rank #3."
+  },
+  {
+    "name": "GitHub",
+    "city": "",
+    "province": "",
+    "description": "DevOps, 2,000+ employees. Canada: Remote (Microsoft). The home of code. High demand for technical empathy. Pivot role: Solutions Engineer (potential: High). JobOSI rank #4."
+  },
+  {
+    "name": "Stripe",
+    "city": "Toronto",
+    "province": "",
+    "description": "FinTech, 7,000+ employees. Canada: Hub: Toronto / Remote. API-first product; requires coding for integration support. Pivot role: Integration Engineer (potential: High). JobOSI rank #5."
+  },
+  {
+    "name": "Twilio",
+    "city": "",
+    "province": "",
+    "description": "Cloud Comms, 5,000+ employees. Canada: Remote / Hubs. API economy leader; technical demos are mandatory. Pivot role: Solutions Engineer (potential: High). JobOSI rank #6."
+  },
+  {
+    "name": "Datadog",
+    "city": "",
+    "province": "",
+    "description": "Observability, 5,000+ employees. Canada: Hubs: Toronto, Montreal. Monitoring for cloud apps; highly technical. Pivot role: Technical Solutions (potential: High). JobOSI rank #7."
+  },
+  {
+    "name": "Splunk",
+    "city": "",
+    "province": "",
+    "description": "Data / Security, 7,000+ employees. Canada: Hubs: Vancouver, Toronto. Vancouver is a major R&D hub. Pivot role: Sales Engineer (potential: High). JobOSI rank #8."
+  },
+  {
+    "name": "HashiCorp",
+    "city": "",
+    "province": "",
+    "description": "Infrastructure, 2,000+ employees. Canada: Remote. Infrastructure as Code (Terraform); very technical. Pivot role: Solutions Engineer (potential: High). JobOSI rank #9."
+  },
+  {
+    "name": "MongoDB",
+    "city": "Toronto",
+    "province": "",
+    "description": "Database, 4,000+ employees. Canada: Hub: Toronto. NoSQL database; sells to CTOs/Architects. Pivot role: Solutions Architect (potential: High). JobOSI rank #10."
+  },
+  {
+    "name": "Contentful",
+    "city": "",
+    "province": "",
+    "description": "Headless CMS, 1,000+ employees. Canada: Remote. API-first CMS; targets frontend teams. Pivot role: Solution Consultant (potential: High). JobOSI rank #11."
+  },
+  {
+    "name": "Webflow",
+    "city": "",
+    "province": "",
+    "description": "No-Code / Design, 500+ employees. Canada: Remote. Visual development platform; bridges design/dev. Pivot role: Technical Support (potential: High). JobOSI rank #12."
+  },
+  {
+    "name": "Figma",
+    "city": "Toronto",
+    "province": "",
+    "description": "Design Software, 1,000+ employees. Canada: Hub: Toronto / Remote. Interface design tool; huge ecosystem for plugins. Pivot role: Developer Advocate (potential: High). JobOSI rank #13."
+  },
+  {
+    "name": "Auth0 (Okta)",
+    "city": "",
+    "province": "",
+    "description": "Identity, 1,000+ employees. Canada: Remote. Identity for developers. Now part of Okta. Pivot role: Solutions Engineer (potential: High). JobOSI rank #14."
+  },
+  {
+    "name": "Okta",
+    "city": "Toronto",
+    "province": "",
+    "description": "Security, 5,000+ employees. Canada: Hub: Toronto. Enterprise identity; strong Canadian sales team. Pivot role: Solutions Engineer (potential: High). JobOSI rank #15."
+  },
+  {
+    "name": "Salesforce",
+    "city": "",
+    "province": "",
+    "description": "CRM / SaaS, 70,000+ employees. Canada: Hubs: Toronto, Van, Mtl. Massive ecosystem; \"Solution Engineer\" is a key role. Pivot role: Solution Engineer (potential: Medium). JobOSI rank #16."
+  },
+  {
+    "name": "HubSpot",
+    "city": "Toronto",
+    "province": "",
+    "description": "CRM / Marketing, 7,000+ employees. Canada: Remote / Hub: Toronto. Inbound marketing pioneer; strong training programs. Pivot role: SE, Technical Consultant (potential: Medium). JobOSI rank #17."
+  },
+  {
+    "name": "Google",
+    "city": "",
+    "province": "",
+    "description": "Cloud / Ads, 100k+ employees. Canada: Hubs: Toronto, Waterloo. Waterloo is a massive engineering hub. Pivot role: Cloud Architect, SE (potential: High). JobOSI rank #18."
+  },
+  {
+    "name": "Amazon (AWS)",
+    "city": "",
+    "province": "",
+    "description": "Cloud, 100k+ employees. Canada: Hubs: Vancouver, Toronto. Vancouver is a key tech hub for AWS. Pivot role: Solutions Architect (potential: High). JobOSI rank #19."
+  },
+  {
+    "name": "Microsoft",
+    "city": "",
+    "province": "",
+    "description": "Cloud / Software, 100k+ employees. Canada: Hubs: Vancouver, Toronto. Vancouver has huge engineering/gaming presence. Pivot role: Technical Specialist (potential: Medium). JobOSI rank #20."
+  },
+  {
+    "name": "Slack",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Collaboration, 2,000+ employees. Canada: Hub: Vancouver. Vancouver office is major. Owned by Salesforce. Pivot role: CSM, SE (potential: Medium). JobOSI rank #21."
+  },
+  {
+    "name": "Asana",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Productivity, 1,000+ employees. Canada: Hub: Vancouver. Vancouver R&D center. Pivot role: Customer Success (potential: Medium). JobOSI rank #22."
+  },
+  {
+    "name": "Notion",
+    "city": "",
+    "province": "",
+    "description": "Productivity, 500+ employees. Canada: Remote. Cult following; heavy focus on community/templates. Pivot role: Customer Experience (potential: Medium). JobOSI rank #23."
+  },
+  {
+    "name": "Airtable",
+    "city": "",
+    "province": "",
+    "description": "Database, 1,000+ employees. Canada: Remote. Low-code database; requires logic/formula skills. Pivot role: Account Executive (potential: Medium). JobOSI rank #24."
+  },
+  {
+    "name": "Dropbox",
+    "city": "",
+    "province": "",
+    "description": "Storage / Collab, 2,000+ employees. Canada: Remote (Virtual First). \"Virtual First\" policy makes them very accessible. Pivot role: Solutions Architect (potential: Medium). JobOSI rank #25."
+  },
+  {
+    "name": "Box",
+    "city": "Toronto",
+    "province": "",
+    "description": "Content Cloud, 2,000+ employees. Canada: Hub: Toronto. Enterprise content management. Pivot role: Sales Engineer (potential: Medium). JobOSI rank #26."
+  },
+  {
+    "name": "DocuSign",
+    "city": "Toronto",
+    "province": "",
+    "description": "Legal Tech, 7,000+ employees. Canada: Hub: Toronto. API integrations are key for enterprise sales. Pivot role: Solution Consultant (potential: Medium). JobOSI rank #27."
+  },
+  {
+    "name": "Zoom",
+    "city": "",
+    "province": "",
+    "description": "Video Comms, 6,000+ employees. Canada: Remote. Video SDKs require technical sales. Pivot role: Sales Engineer (potential: Medium). JobOSI rank #28."
+  },
+  {
+    "name": "Cloudflare",
+    "city": "Toronto",
+    "province": "",
+    "description": "Security / Web, 3,000+ employees. Canada: Hub: Toronto. Internet infrastructure; deep technical requirement. Pivot role: Solutions Engineer (potential: High). JobOSI rank #29."
+  },
+  {
+    "name": "Fastly",
+    "city": "",
+    "province": "",
+    "description": "Edge Cloud, 1,000+ employees. Canada: Remote. CDN/Edge computing; sells to dev teams. Pivot role: Systems Engineer (potential: High). JobOSI rank #30."
+  },
+  {
+    "name": "DigitalOcean",
+    "city": "",
+    "province": "",
+    "description": "Cloud, 1,000+ employees. Canada: Remote. Simplified cloud for developers. Pivot role: Developer Advocate (potential: High). JobOSI rank #31."
+  },
+  {
+    "name": "Snowflake",
+    "city": "Toronto",
+    "province": "",
+    "description": "Data Cloud, 6,000+ employees. Canada: Hub: Toronto. Data warehousing; SQL knowledge is key. Pivot role: Sales Engineer (potential: High). JobOSI rank #32."
+  },
+  {
+    "name": "Elastic",
+    "city": "",
+    "province": "",
+    "description": "Search / AI, 3,000+ employees. Canada: Distributed. Makers of Elasticsearch; highly technical. Pivot role: Solutions Architect (potential: High). JobOSI rank #33."
+  },
+  {
+    "name": "Confluent",
+    "city": "",
+    "province": "",
+    "description": "Data Streaming, 2,000+ employees. Canada: Remote. Commercial Kafka; backend/data focus. Pivot role: Systems Engineer (potential: High). JobOSI rank #34."
+  },
+  {
+    "name": "PagerDuty",
+    "city": "Toronto",
+    "province": "",
+    "description": "Incident Mgmt, 1,000+ employees. Canada: Hub: Toronto. Toronto is a major engineering/sales hub. Pivot role: Solutions Consultant (potential: High). JobOSI rank #35."
+  },
+  {
+    "name": "CrowdStrike",
+    "city": "",
+    "province": "",
+    "description": "Cybersecurity, 7,000+ employees. Canada: Remote. Endpoint security; remote-friendly culture. Pivot role: Sales Engineer (potential: High). JobOSI rank #36."
+  },
+  {
+    "name": "Zscaler",
+    "city": "Burnaby",
+    "province": "",
+    "description": "Security, 6,000+ employees. Canada: Hub: Burnaby. Burnaby (BC) is a significant technical center. Pivot role: Technical Account Mgr (potential: High). JobOSI rank #37."
+  },
+  {
+    "name": "Palo Alto Networks",
+    "city": "",
+    "province": "",
+    "description": "Security, 13,000+ employees. Canada: Hubs: Toronto, Calgary. Market leader in network security. Pivot role: Systems Engineer (potential: High). JobOSI rank #38."
+  },
+  {
+    "name": "Fortinet",
+    "city": "Burnaby",
+    "province": "",
+    "description": "Security, 13,000+ employees. Canada: Hub: Burnaby. Technically US HQ, but huge Canadian roots. Pivot role: Systems Engineer (potential: High). JobOSI rank #39."
+  },
+  {
+    "name": "1Password",
+    "city": "Toronto",
+    "province": "",
+    "description": "Security, 1,000+ employees. Canada: Hub: Toronto. Canadian HQ but dominates US market. Pivot role: Solutions Engineer (potential: Medium). JobOSI rank #40."
+  },
+  {
+    "name": "Deel",
+    "city": "",
+    "province": "",
+    "description": "HR Tech, 3,000+ employees. Canada: Remote. EOR platform; aggressively hiring globally. Pivot role: Account Executive (potential: Medium). JobOSI rank #41."
+  },
+  {
+    "name": "Remote.com",
+    "city": "",
+    "province": "",
+    "description": "HR Tech, 1,000+ employees. Canada: Remote. Fully distributed EOR competitor. Pivot role: Sales Development (potential: Medium). JobOSI rank #42."
+  },
+  {
+    "name": "Rippling",
+    "city": "",
+    "province": "",
+    "description": "HR / IT, 2,000+ employees. Canada: Hubs: Vancouver, Toronto. \"Compound startup\" managing IT/HR; complex product. Pivot role: Sales, Implementation (potential: Medium). JobOSI rank #43."
+  },
+  {
+    "name": "Gusto",
+    "city": "Toronto",
+    "province": "",
+    "description": "HR Tech, 2,000+ employees. Canada: Hub: Toronto. SMB payroll; growing Toronto engineering presence. Pivot role: Customer Care (potential: Medium). JobOSI rank #44."
+  },
+  {
+    "name": "Workday",
+    "city": "",
+    "province": "",
+    "description": "HR / Finance, 18,000+ employees. Canada: Hubs: Van, Vic, Tor. Enterprise ERP; complex sales cycles. Pivot role: Presales Solution (potential: Medium). JobOSI rank #45."
+  },
+  {
+    "name": "Square (Block)",
+    "city": "Toronto",
+    "province": "",
+    "description": "FinTech, 10,000+ employees. Canada: Hub: Toronto. Massive engineering/product hub in Toronto. Pivot role: Technical Support (potential: High). JobOSI rank #46."
+  },
+  {
+    "name": "Coinbase",
+    "city": "",
+    "province": "",
+    "description": "Crypto, 4,000+ employees. Canada: Remote (Canada). Listed \"Remote - Canada\" roles. Pivot role: Customer Experience (potential: Medium). JobOSI rank #47."
+  },
+  {
+    "name": "Kraken",
+    "city": "",
+    "province": "",
+    "description": "Crypto, 3,000+ employees. Canada: Remote. Security-focused crypto exchange. Pivot role: Client Engagement (potential: Medium). JobOSI rank #48."
+  },
+  {
+    "name": "Chime",
+    "city": "Vancouver",
+    "province": "",
+    "description": "FinTech, 1,500+ employees. Canada: Hub: Vancouver / Remote. Neobank with growing Canadian presence. Pivot role: Product Support (potential: Medium). JobOSI rank #49."
+  },
+  {
+    "name": "Affirm",
+    "city": "",
+    "province": "",
+    "description": "FinTech, 2,000+ employees. Canada: Remote. Buy Now Pay Later; remote-first. Pivot role: Merchant Success (potential: Medium). JobOSI rank #50."
+  },
+  {
+    "name": "Brex",
+    "city": "",
+    "province": "",
+    "description": "FinTech, 1,000+ employees. Canada: Remote. Corporate cards for startups. Pivot role: Account Executive (potential: Medium). JobOSI rank #51."
+  },
+  {
+    "name": "Ramp",
+    "city": "",
+    "province": "",
+    "description": "FinTech, 500+ employees. Canada: Remote. Spend management; high growth. Pivot role: Sales (potential: Medium). JobOSI rank #52."
+  },
+  {
+    "name": "Intuit",
+    "city": "",
+    "province": "",
+    "description": "FinTech, 17,000+ employees. Canada: Hubs: Toronto, Edmonton. Makers of TurboTax/QuickBooks; huge in Canada. Pivot role: Sales, Support (potential: Medium). JobOSI rank #53."
+  },
+  {
+    "name": "PayPal",
+    "city": "Toronto",
+    "province": "",
+    "description": "FinTech, 29,000+ employees. Canada: Hub: Toronto. Payments giant; technical integration focus. Pivot role: Integration Engineer (potential: High). JobOSI rank #54."
+  },
+  {
+    "name": "Visa",
+    "city": "Toronto",
+    "province": "",
+    "description": "FinTech, 26,000+ employees. Canada: Hub: Toronto. Card network infrastructure. Pivot role: Client Systems (potential: Medium). JobOSI rank #55."
+  },
+  {
+    "name": "Mastercard",
+    "city": "",
+    "province": "",
+    "description": "FinTech, 30,000+ employees. Canada: Hubs: Van, Tor. Vancouver hub focuses on cyber/intelligence. Pivot role: Intelligence Solutions (potential: Medium). JobOSI rank #56."
+  },
+  {
+    "name": "Pinterest",
+    "city": "Toronto",
+    "province": "",
+    "description": "Social, 4,000+ employees. Canada: Hub: Toronto. Toronto is a key engineering/sales hub. Pivot role: Partner Manager (potential: Medium). JobOSI rank #57."
+  },
+  {
+    "name": "Snap Inc.",
+    "city": "Toronto",
+    "province": "",
+    "description": "Social, 5,000+ employees. Canada: Hub: Toronto. Toronto focuses on ad sales/partnerships. Pivot role: Creative Strategist (potential: Medium). JobOSI rank #58."
+  },
+  {
+    "name": "Reddit",
+    "city": "Toronto",
+    "province": "",
+    "description": "Social, 2,000+ employees. Canada: Hub: Toronto. Established Canadian sales team. Pivot role: Sales, Community (potential: Medium). JobOSI rank #59."
+  },
+  {
+    "name": "Twitter (X)",
+    "city": "Toronto",
+    "province": "",
+    "description": "Social, <2,000 employees. Canada: Hub: Toronto. Volatile, but historically strong Toronto engineering. Pivot role: Account Executive (potential: Low). JobOSI rank #60."
+  },
+  {
+    "name": "LinkedIn",
+    "city": "Toronto",
+    "province": "",
+    "description": "Social / HR, 19,000+ employees. Canada: Hub: Toronto. Huge sales office in Toronto. Pivot role: Relationship Manager (potential: Medium). JobOSI rank #61."
+  },
+  {
+    "name": "DoorDash",
+    "city": "Toronto",
+    "province": "",
+    "description": "Logistics, 19,000+ employees. Canada: Hub: Toronto. Massive engineering hub in Toronto. Pivot role: Partner Manager (potential: Medium). JobOSI rank #62."
+  },
+  {
+    "name": "Uber",
+    "city": "Toronto",
+    "province": "",
+    "description": "Logistics, 30,000+ employees. Canada: Hub: Toronto. Toronto is a major engineering/AI hub (ATG). Pivot role: Ops, Sales (potential: Medium). JobOSI rank #63."
+  },
+  {
+    "name": "Lyft",
+    "city": "",
+    "province": "",
+    "description": "Logistics, 4,000+ employees. Canada: Hubs: Tor, Mtl. Competes with Uber; smaller footprint. Pivot role: Ops, Driver Exp (potential: Low). JobOSI rank #64."
+  },
+  {
+    "name": "Wayfair",
+    "city": "Toronto",
+    "province": "",
+    "description": "E-commerce, 10,000+ employees. Canada: Hub: Toronto. Strong engineering presence in Toronto. Pivot role: Software Engineer (Pivot) (potential: Medium). JobOSI rank #65."
+  },
+  {
+    "name": "Faire",
+    "city": "",
+    "province": "",
+    "description": "E-commerce, 1,000+ employees. Canada: Hubs: Toronto, Waterloo. Wholesale marketplace; massive Canadian roots. Pivot role: Account Executive (potential: Medium). JobOSI rank #66."
+  },
+  {
+    "name": "ServiceTitan",
+    "city": "Toronto",
+    "province": "",
+    "description": "Vertical SaaS, 2,000+ employees. Canada: Remote / Hub: Toronto. Software for trades (HVAC, plumbing). Pivot role: Implementation (potential: Medium). JobOSI rank #67."
+  },
+  {
+    "name": "Procore",
+    "city": "",
+    "province": "",
+    "description": "Constr. Tech, 3,000+ employees. Canada: Hubs: Tor, Van. Construction management; high value sales. Pivot role: Solutions Engineer (potential: High). JobOSI rank #68."
+  },
+  {
+    "name": "Toast",
+    "city": "Toronto",
+    "province": "",
+    "description": "Rest. Tech, 4,000+ employees. Canada: Remote / Hub: Toronto. Restaurant POS; hires \"Remote - Ontario\". Pivot role: Territory Exec (potential: Medium). JobOSI rank #69."
+  },
+  {
+    "name": "Autodesk",
+    "city": "",
+    "province": "",
+    "description": "Design, 13,000+ employees. Canada: Hubs: Mtl, Tor. AutoCAD/Maya; huge Montreal presence. Pivot role: Technical Sales (potential: High). JobOSI rank #70."
+  },
+  {
+    "name": "Veeva Systems",
+    "city": "Toronto",
+    "province": "",
+    "description": "Life Sciences, 7,000+ employees. Canada: Hub: Toronto. CRM for Pharma; highly specialized. Pivot role: Consultant (potential: High). JobOSI rank #71."
+  },
+  {
+    "name": "Guidewire",
+    "city": "",
+    "province": "",
+    "description": "InsurTech, 3,000+ employees. Canada: Hub: Tor/Mississauga. Core systems for P&C insurance. Pivot role: Consultant (potential: High). JobOSI rank #72."
+  },
+  {
+    "name": "Coursera",
+    "city": "Toronto",
+    "province": "",
+    "description": "EdTech, 1,400+ employees. Canada: Hub: Tor / Remote. Online learning; B2B sales. Pivot role: Enterprise CSM (potential: Medium). JobOSI rank #73."
+  },
+  {
+    "name": "Udemy",
+    "city": "",
+    "province": "",
+    "description": "EdTech, 1,400+ employees. Canada: Remote. Skills marketplace; remote friendly. Pivot role: CSM (potential: Medium). JobOSI rank #74."
+  },
+  {
+    "name": "MasterClass",
+    "city": "",
+    "province": "",
+    "description": "EdTech, 500+ employees. Canada: Remote. Celebrity courses; growing engineering in Canada. Pivot role: Product/Eng Support (potential: Low). JobOSI rank #75."
+  },
+  {
+    "name": "Duolingo",
+    "city": "",
+    "province": "",
+    "description": "EdTech, 800+ employees. Canada: Remote / Contract. Language learning; specific contract roles. Pivot role: Language Expert (potential: Low). JobOSI rank #76."
+  },
+  {
+    "name": "Electronic Arts",
+    "city": "",
+    "province": "",
+    "description": "Gaming, 13,000+ employees. Canada: Hubs: Van, Mtl. Massive studios; technical production roles. Pivot role: Producer (potential: High). JobOSI rank #77."
+  },
+  {
+    "name": "Take-Two",
+    "city": "Toronto",
+    "province": "",
+    "description": "Gaming, 12,000+ employees. Canada: Hub: Toronto. Owns Zynga (Toronto studio). Pivot role: Product Manager (potential: Medium). JobOSI rank #78."
+  },
+  {
+    "name": "Kabam",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Gaming, 500+ employees. Canada: Hub: Vancouver. Mobile gaming; Vancouver HQ. Pivot role: Live Ops (potential: Medium). JobOSI rank #79."
+  },
+  {
+    "name": "Relic Ent.",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Gaming, 300+ employees. Canada: Hub: Vancouver. Strategy games; deep technical roots. Pivot role: Game Design (potential: Medium). JobOSI rank #80."
+  },
+  {
+    "name": "Behaviour",
+    "city": "",
+    "province": "",
+    "description": "Gaming, 1,200+ employees. Canada: Hub: Mtl/Tor. Canadian , but global US partners (Dead by Daylight). Pivot role: Producer (potential: Medium). JobOSI rank #81."
+  },
+  {
+    "name": "Unity",
+    "city": "Montreal",
+    "province": "",
+    "description": "Gaming / 3D, 7,000+ employees. Canada: Hub: Montreal. 3D engine; huge Montreal presence. Pivot role: Technical Artist (potential: High). JobOSI rank #82."
+  },
+  {
+    "name": "Epic Games",
+    "city": "",
+    "province": "",
+    "description": "Gaming / 3D, 4,000+ employees. Canada: Hubs: Mtl, Tor, Van. Unreal Engine; highly technical sales. Pivot role: Technical Account Mgr (potential: High). JobOSI rank #83."
+  },
+  {
+    "name": "WB Games",
+    "city": "Montreal",
+    "province": "",
+    "description": "Gaming, 2,000+ employees. Canada: Hub: Montreal. WB Games Montreal (Batman). Pivot role: Producer (potential: Medium). JobOSI rank #84."
+  },
+  {
+    "name": "Slalom",
+    "city": "",
+    "province": "",
+    "description": "Consulting, 12,000+ employees. Canada: Hubs: Tor, Van, Cal, Mtl. Tech consulting; high hiring volume. Pivot role: Consultant (potential: High). JobOSI rank #85."
+  },
+  {
+    "name": "Perficient",
+    "city": "Toronto",
+    "province": "",
+    "description": "Consulting, 7,000+ employees. Canada: Hub: Toronto. Digital consultancy. Pivot role: Technical Consultant (potential: High). JobOSI rank #86."
+  },
+  {
+    "name": "Thoughtworks",
+    "city": "Toronto",
+    "province": "",
+    "description": "Consulting, 10,000+ employees. Canada: Hub: Toronto. Custom software; very high technical bar. Pivot role: Developer (potential: High). JobOSI rank #87."
+  },
+  {
+    "name": "EPAM Systems",
+    "city": "",
+    "province": "",
+    "description": "IT Services, 50,000+ employees. Canada: Hubs: Tor, Mtl, Van. Engineering services; massive global scale. Pivot role: Solution Architect (potential: High). JobOSI rank #88."
+  },
+  {
+    "name": "Critical Mass",
+    "city": "Calgary",
+    "province": "",
+    "description": "Agency, 1,000+ employees. Canada: HQ: Calgary. Digital agency; Canadian but Omnicom owned. Pivot role: Strategist (potential: Medium). JobOSI rank #89."
+  },
+  {
+    "name": "Huge",
+    "city": "Toronto",
+    "province": "",
+    "description": "Agency, 1,200+ employees. Canada: Hub: Toronto. Experience design agency. Pivot role: Product Manager (potential: Medium). JobOSI rank #90."
+  },
+  {
+    "name": "R/GA",
+    "city": "Toronto",
+    "province": "",
+    "description": "Agency, 1,500+ employees. Canada: Hub: Toronto. Innovation agency; strong tech focus. Pivot role: Tech Lead (potential: Medium). JobOSI rank #91."
+  },
+  {
+    "name": "VML",
+    "city": "",
+    "province": "",
+    "description": "Agency, 30,000+ employees. Canada: Hubs: Tor, Mtl, Van. WPP giant; absorbed Taxi/Wunderman. Pivot role: Technologist (potential: Medium). JobOSI rank #92."
+  },
+  {
+    "name": "Razorfish",
+    "city": "Toronto",
+    "province": "",
+    "description": "Agency, 2,000+ employees. Canada: Hub: Toronto. Digital transformation; Publicis owned. Pivot role: Technical Director (potential: Medium). JobOSI rank #93."
+  },
+  {
+    "name": "Cisco (Splunk)",
+    "city": "",
+    "province": "",
+    "description": "Security, 5,000+ employees. Canada: Hubs: Van, Tor. Listed twice to emphasize Splunk separation. Pivot role: Sales Engineer (potential: High). JobOSI rank #94."
+  },
+  {
+    "name": "Bench",
+    "city": "Vancouver",
+    "province": "",
+    "description": "FinTech, 500+ employees. Canada: Hub: Vancouver. Canadian , but dominates US bookkeeping market. Pivot role: Sales, CSM (potential: Medium). JobOSI rank #95."
+  },
+  {
+    "name": "Clio",
+    "city": "",
+    "province": "",
+    "description": "Legal Tech, 1,000+ employees. Canada: Hubs: Van, Tor, Cal. Canadian , global leader in legal cloud. Pivot role: Sales, Support (potential: Medium). JobOSI rank #96."
+  },
+  {
+    "name": "Hootsuite",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Social, 1,000+ employees. Canada: Hub: Vancouver. Canadian , originated social media management. Pivot role: Sales, CSM (potential: Medium). JobOSI rank #97."
+  },
+  {
+    "name": "Dapper Labs",
+    "city": "Vancouver",
+    "province": "",
+    "description": "Crypto, 500+ employees. Canada: Hub: Vancouver. Canadian , NBA Top Shot creators. Pivot role: Product (potential: Medium). JobOSI rank #98."
+  },
+  {
+    "name": "Wealthsimple",
+    "city": "Toronto",
+    "province": "",
+    "description": "FinTech, 1,000+ employees. Canada: Hub: Toronto. Canadian , major US-style FinTech culture. Pivot role: Client Success (potential: Medium). JobOSI rank #99."
+  },
+  {
+    "name": "1Password",
+    "city": "Toronto",
+    "province": "",
+    "description": "Security, 1,000+ employees. Canada: Hub: Toronto. Canadian , effectively a US-style SaaS unicorn. Pivot role: Sales (potential: Medium). JobOSI rank #100."
+  }
+]

@@ -1,0 +1,6 @@
+/* Clean: light name, big understated grey headers with a hairline rule. */
+.rr-name { font-weight: 400; letter-spacing: 0.01em; }
+.rr-h2 { font-size: calc(var(--fs-h2) * 1.1); font-weight: 600; letter-spacing: 0.12em; color: #6b7280; border-bottom: 0.6pt solid #d1d5db; }
+.rr-co { font-weight: 700; }
+.rr-ti { font-weight: 400; color: #6b7280; letter-spacing: 0.02em; }
+.rr-role-meta { color: #6b7280; }

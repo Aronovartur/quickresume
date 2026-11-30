@@ -1,2 +1,12 @@
-# Auto detect text files and perform LF normalization
+# Force LF endings for shell scripts regardless of the checkout platform's
+# git config (e.g. Windows' common core.autocrlf=true) — CRLF here breaks
+# the shebang line inside Docker containers ("env: bash\r: No such file or
+# directory").
+*.sh text eol=lf
+
+# Windows batch files expect CRLF.
+*.bat text eol=crlf
+
+# Everything else: let git normalize line endings on commit, but don't force
+# a specific ending on checkout.
 * text=auto

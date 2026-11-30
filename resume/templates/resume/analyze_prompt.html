@@ -1,0 +1,101 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Analyze Prompt — QuickResume{% endblock %}
+{% block page_title %}Analyze Prompt Performance{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'prompt_analysis_list' %}" class="btn btn-secondary btn-sm">History</a>
+  <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">&larr; My Resumes</a>
+{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start;">
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#129302;</span> Run AI Analysis</div>
+
+    {% if fetch_error %}
+    <div class="alert alert-warning" style="margin-bottom:16px;">
+      <strong>Model fetch warning:</strong> {{ fetch_error }}<br>
+      <small>Check your API key in <a href="{% url 'settings' %}">Settings</a>.</small>
+    </div>
+    {% endif %}
+
+    {% if resume_count == 0 %}
+    <div class="empty-state">
+      <div class="empty-icon">&#128202;</div>
+      <h3>Nothing to analyze yet</h3>
+      <p>Generate a few tailored resumes first, then come back to review what's working.</p>
+      <br>
+      <a href="{% url 'generate_resume' %}" class="btn btn-primary">&#10024; Generate a Resume</a>
+    </div>
+    {% else %}
+    <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">
+      Sends the same deduplicated, diffed export used by the CSV download
+      (master resumes, system prompts actually used, and every generated
+      resume/JD pair) to a model of your choice, and asks it to identify
+      patterns and suggest concrete edits to your master prompt.
+    </p>
+
+    <div class="badge badge-purple" style="margin-bottom:16px;">
+      {{ resume_count }} generated resume{{ resume_count|pluralize }} &middot;
+      ~{{ estimated_tokens|intcomma }} tokens
+    </div>
+
+    <form method="post" id="analyze-form">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label class="form-label" for="model_id">AI Model</label>
+        {% if model_choices %}
+        <select name="model_id" id="model_id" class="form-control">
+          <option value="">— Select a model —</option>
+          {% for value, label in model_choices %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <input type="text" name="model_id" id="model_id" class="form-control"
+               placeholder="Enter model ID (e.g. anthropic/claude-3-5-sonnet)">
+        {% endif %}
+        <div class="form-help">
+          Pick a model with enough context for your data (~{{ estimated_tokens|intcomma }} tokens of input).
+          This is a real, billed API call, same as resume generation.
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
+        &#129302; Run Analysis
+      </button>
+      <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
+        &#8987; Analyzing your generation history — this can take a minute or two for a large batch...
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128161;</span> How It Works</div>
+      <ol style="padding-left:18px;font-size:14px;color:var(--text-muted);line-height:1.8;">
+        <li>Master resumes and system prompts are each sent once, referenced by id</li>
+        <li>Each generated resume is sent as a diff against its master, not full text</li>
+        <li>The model looks for patterns — over/under-tailoring, QA failures, dishonest framing</li>
+        <li>You get back a report with concrete suggested edits to your master prompt</li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('analyze-form')?.addEventListener('submit', function() {
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Analyzing...';
+    document.getElementById('loading-msg').style.display = 'block';
+  });
+</script>
+{% endblock %}

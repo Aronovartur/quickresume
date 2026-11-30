@@ -5,19 +5,41 @@
 {% block page_title %}Job Descriptions{% endblock %}
 
 {% block topbar_actions %}
+  {% if duplicate_count %}
+  <form method="post" action="{% url 'job_description_delete_duplicates' %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger btn-sm"
+      onclick="return confirm('Delete {{ duplicate_count }} duplicate job description(s)? The most recent copy of each is removed and the oldest is kept. Duplicates already applied to or generating are kept. This cannot be undone.')">&#10005; Remove {{ duplicate_count }} duplicate{{ duplicate_count|pluralize }}</button>
+  </form>
+  {% endif %}
+  {% if ungenerated_saved_count %}
+  <form method="post" action="{% url 'job_description_delete_ungenerated' %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger btn-sm"
+      onclick="return confirm('Delete {{ ungenerated_saved_count }} saved job description(s) that have no generated resume? Jobs already queued or generating are kept. This cannot be undone.')">&#10005; Delete {{ ungenerated_saved_count }} ungenerated</button>
+  </form>
+  {% endif %}
+  <a href="{% url 'batch_generate_resume' %}" class="btn btn-secondary btn-sm">&#128257; Batch Generate</a>
+  <a href="{% url 'job_description_bulk_import' %}" class="btn btn-secondary btn-sm">&#128229; Bulk Import</a>
   <a href="{% url 'job_description_create' %}" class="btn btn-primary btn-sm">&#43; Add New</a>
 {% endblock %}
 
 {% block content %}
+{% csrf_token %}
 <div class="card">
   <div class="card-title"><span class="title-icon">&#128203;</span> Saved Job Descriptions</div>
   {% if job_descriptions %}
   <div class="table-wrap">
-    <table>
+    <table class="table-stack">
       <thead>
         <tr>
           <th>Job Title</th>
           <th>Company</th>
+          <th>Category</th>
+          <th>Role</th>
+          <th>Salary</th>
+          <th>Stage</th>
+          <th>Fit</th>
           <th>Resumes</th>
           <th>Date Added</th>
           <th>Actions</th>
@@ -31,22 +53,74 @@
             {% if jd.url %}
               <a href="{{ jd.url }}" target="_blank" style="margin-left:6px;font-size:11px;color:var(--text-muted);">&#8599; posting</a>
             {% endif %}
+            {% if jd.possible_duplicate_of %}
+            <div style="margin-top:4px;font-size:11px;color:#f6a623;">
+              &#9888; Possible duplicate of
+              <a href="{% url 'job_description_edit' jd.possible_duplicate_of.pk %}" style="color:#f6a623;text-decoration:underline;">{{ jd.possible_duplicate_of }}</a>
+              &middot;
+              <form method="post" action="{% url 'job_description_dismiss_duplicate' jd.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" style="background:none;border:none;padding:0;color:var(--text-muted);text-decoration:underline;font-size:11px;cursor:pointer;">not a duplicate</button>
+              </form>
+            </div>
+            {% endif %}
           </td>
           <td>{{ jd.company|default:"—" }}</td>
           <td>
-            <span class="badge badge-purple">{{ jd.tailored_resumes.count }}</span>
+            {% if jd.category %}
+            <span class="badge" style="background:{{ jd.category_color }}22;color:{{ jd.category_color }};border:1px solid {{ jd.category_color }}44;">
+              {{ jd.get_category_display }}
+            </span>
+            {% else %}
+            <span style="color:var(--text-muted);">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if jd.inferred_role %}
+            <span class="badge badge-blue">{{ jd.inferred_role }}</span>
+            {% else %}
+            <span style="color:var(--text-muted);">—</span>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            {% if jd.salary_display %}{{ jd.salary_display }}{% if jd.salary_source == 'estimated' %} <span class="badge badge-gray" style="font-size:10px;" title="Estimated fair market range - the posting did not state pay">est.</span>{% endif %}
+            {% else %}<span style="color:var(--text-muted);">&mdash;</span>{% endif %}
+          </td>
+          <td>
+            {% if jd.application %}
+            <select class="form-control jd-stage-select"
+                    data-move-url="{% url 'application_move_stage' jd.application.pk %}"
+                    data-current-stage="{{ jd.application.stage }}"
+                    style="min-width:140px;width:auto;padding:6px 32px 6px 10px;font-size:13px;background-color:{{ jd.application.stage_color }}22;color:{{ jd.application.stage_color }};border:1px solid {{ jd.application.stage_color }}44;">
+              {% for value, label in stage_choices %}
+              <option value="{{ value }}" {% if value == jd.application.stage %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{% url 'fit_analysis' jd.pk %}" class="btn btn-secondary btn-sm">
+              {% with fit=jd|hybrid_fit %}
+                {% if fit.score is not None %}{{ fit.score }}/100{% else %}Analyze{% endif %}
+              {% endwith %}
+            </a>
+          </td>
+          <td>
+            <span class="badge badge-purple">{{ jd.application.tailored_resumes.count }}</span>
           </td>
           <td style="color:var(--text-muted);font-size:13px;">{{ jd.created_at|date:"M j, Y" }}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap;">
             <a href="{% url 'generate_resume' %}?jd={{ jd.pk }}" class="btn btn-primary btn-sm">&#10024; Generate</a>
-            {% if jd.tailored_resumes.count > 0 %}
+            {% if jd.application.tailored_resumes.count > 0 %}
             <a href="{% url 'tailored_resume_list' %}" class="btn btn-secondary btn-sm">View Resumes</a>
             {% endif %}
+            <a href="{% url 'jd_evidence_coverage' jd.pk %}" class="btn btn-secondary btn-sm">Proof</a>
+            <a href="{% url 'job_description_shares' jd.pk %}" class="btn btn-secondary btn-sm" title="Create a public link">&#128279; Share</a>
             <a href="{% url 'job_description_edit' jd.pk %}" class="btn btn-secondary btn-sm">Edit</a>
             <form method="post" action="{% url 'job_description_delete' jd.pk %}" style="display:inline;">
               {% csrf_token %}
               <button type="submit" class="btn btn-danger btn-sm"
-                onclick="return confirm('Delete &quot;{{ jd.title }}&quot;?{% if jd.tailored_resumes.count > 0 %} This will also delete {{ jd.tailored_resumes.count }} tailored resume(s).{% endif %} This cannot be undone.')">&#10005; Delete</button>
+                onclick="return confirm('Delete &quot;{{ jd.title }}&quot;?{% if jd.application.tailored_resumes.count > 0 %} This will also delete {{ jd.application.tailored_resumes.count }} tailored resume(s).{% endif %} This cannot be undone.')">&#10005; Delete</button>
             </form>
           </td>
         </tr>
@@ -64,4 +138,37 @@
   </div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    document.querySelectorAll('.jd-stage-select').forEach(function (select) {
+      select.addEventListener('change', function () {
+        var newStage = select.value;
+        var previousStage = select.dataset.currentStage;
+        if (newStage === previousStage) { return; }
+        fetch(select.dataset.moveUrl, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': csrfToken,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: 'stage=' + encodeURIComponent(newStage),
+        }).then(function (response) {
+          if (!response.ok) { throw new Error('move failed'); }
+          return response.json();
+        }).then(function (data) {
+          select.dataset.currentStage = data.stage;
+          select.style.background = data.stage_color + '22';
+          select.style.color = data.stage_color;
+          select.style.border = '1px solid ' + data.stage_color + '44';
+        }).catch(function () {
+          select.value = previousStage;
+        });
+      });
+    });
+  });
+</script>
 {% endblock %}

@@ -1,0 +1,46 @@
+Alex Chen
+Montréal, QC | alex.chen@example.com | +1 514 555 0100
+https://example.com/alex | https://github.com/example-alex
+
+## PROFESSIONAL SUMMARY
+Software engineer with experience developing reporting tools and reliable service integrations. Partners with operations teams to translate requirements into maintainable systems and clear documentation.
+
+## WORK EXPERIENCE
+### Example Analytics | Senior Software Engineer
+@@ Montréal, QC | January 2022 – Present
+%% Tools used: Python, Django, PostgreSQL, Docker, Git
+- **Reporting:** Built a reporting service that consolidated weekly operational information from three internal systems, preserving source identifiers for audit and investigation.
+- **Reliability:** Introduced request checkpoints and recovery workflows so interrupted jobs could resume from saved responses without automatically repeating external requests.
+- **Collaboration:** Worked with analysts and support specialists to document data definitions, validate expected outcomes, and communicate changes before rollout.
+- **Delivery:** Added regression fixtures covering accented names, long URLs, multi-page documents, and corrections to previously approved information.
+- **Operations:** Wrote runbooks describing worker ownership, lease expiry, manual recovery, and the distinction between a completed request and a submitted application.
+
+### Example Services | Software Engineer
+@@ Toronto, ON | September 2019 – December 2021
+*Tools used: JavaScript, Python, SQL, Linux*
+- **Integration:** Connected internal services through documented APIs, including explicit timeout handling, response validation, and ownership checks for private records.
+- **Support:** Investigated production incidents with customer support and product teams, recording the observed behavior and validating fixes against reproducible examples.
+- **Documentation:** Maintained setup instructions, troubleshooting guidance, and release notes so new team members could understand the workflow without relying on undocumented assumptions.
+- **Quality:** Reviewed pull requests for clarity, operational impact, and meaningful test coverage, focusing on failures that could affect customer records.
+
+## PROJECTS
+### Application Document Toolkit | Personal project
+Developed a document export workflow that derives editable Word files, PDFs, and form-copy text from a single saved revision. Designed a manifest containing revision identifiers and checksums so exported files can be checked against their original packet.
+- Kept review notes and private source material separate from documents intended for employers.
+- Added checks for document reading order, duplicate section headings, and changes that arrive while background work is running.
+
+### Community Workshop Materials | Volunteer project
+Prepared practical exercises showing how to design small automated tests, diagnose data mismatches, and write reproducible issue reports. Adapted examples for participants with different levels of programming experience.
+- Facilitated sessions on clear technical writing, accessible document structure, and making assumptions explicit.
+- Collected feedback to revise exercises and keep the learning goals concrete and achievable.
+
+## EDUCATION
+Bachelor of Science in Computer Science | Example University | 2015 – 2019
+Coursework included software engineering, databases, human-computer interaction, and technical communication.
+
+## SKILLS
+Python, Django, JavaScript, SQL, PostgreSQL, Docker, Git, Linux
+API integration, automated testing, technical documentation, incident investigation, stakeholder collaboration
+
+## LANGUAGES
+English — fluent | French — professional working proficiency

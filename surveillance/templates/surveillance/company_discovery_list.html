@@ -1,0 +1,59 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Discovery History — QuickResume{% endblock %}
+{% block page_title %}Discovery History{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_discover_prompt' %}" class="btn btn-primary btn-sm">&#128269; Discover via AI</a>
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Past Discovery Requests</div>
+  {% if discovery_requests %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Prompt</th>
+          <th>Source</th>
+          <th>Status</th>
+          <th>Companies Created</th>
+          <th>Requested By</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in discovery_requests %}
+        <tr>
+          <td>{{ req.prompt|truncatechars:80 }}</td>
+          <td>{% if req.use_perplexity %}Perplexity{% else %}Brave Search{% endif %}</td>
+          <td>
+            {% if req.cron_job_run.status == 'running' %}<span class="badge badge-blue">Running</span>
+            {% elif req.cron_job_run.status == 'succeeded' %}<span class="badge badge-green">Succeeded</span>
+            {% elif req.cron_job_run.status == 'failed' %}<span class="badge badge-red">Failed</span>
+            {% elif req.cron_job_run.status == 'stopped' %}<span class="badge badge-gray">Stopped</span>
+            {% else %}<span class="badge badge-gray">&mdash;</span>{% endif %}
+          </td>
+          <td>{{ req.created_companies.count }}</td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ req.owner.username|default:"—" }}</td>
+          <td style="color:var(--text-muted);font-size:13px;white-space:nowrap;">{{ req.created_at|date:"M j, H:i" }}</td>
+          <td><a href="{% url 'surveillance_company_discovery_detail' req.pk %}" class="btn btn-secondary btn-sm">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128269;</div>
+    <h3>No discovery requests yet</h3>
+    <p>Describe the companies you want to find and let AI search for them.</p>
+    <br>
+    <a href="{% url 'surveillance_company_discover_prompt' %}" class="btn btn-primary">&#128269; Discover via AI</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

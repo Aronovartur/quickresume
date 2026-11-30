@@ -1,0 +1,45 @@
+<div class="howto">
+  <p>Works with <strong>any</strong> meeting app (including the Zoom and Teams desktop apps) and any browser. You install a free virtual audio cable once. The meeting app plays its sound into the cable, and QuickResume records from the other end as if it were a microphone.</p>
+
+  <div data-tabs="os" data-tabs-os style="margin-top:14px;">
+    <div class="howto-tabs">
+      <button type="button" data-tab="mac">macOS</button>
+      <button type="button" data-tab="win">Windows</button>
+      <button type="button" data-tab="linux">Linux</button>
+    </div>
+
+    <div data-tab-panel="mac">
+      <ol>
+        <li>Install <strong>BlackHole 2ch</strong> (free): <code>brew install blackhole-2ch</code>, or download it from existential.audio/blackhole. Restart if macOS asks.</li>
+        <li>Open <strong>Audio MIDI Setup</strong> &rarr; click <strong>+</strong> &rarr; <strong>Create Multi-Output Device</strong>.</li>
+        <li>Tick <strong>your headphones</strong> (make them the primary device) and <strong>BlackHole 2ch</strong>. Turn on <em>Drift Correction</em> for BlackHole.</li>
+        <li>In Zoom / Meet / Teams, set the <strong>speaker</strong> output to the Multi-Output Device. Leave the <strong>microphone</strong> on your real mic.</li>
+        <li>In QuickResume: <strong>Their audio</strong> = <em>Loopback device</em> &rarr; BlackHole 2ch, <strong>Your microphone</strong> = your real microphone. Press <em>Test levels</em>.</li>
+      </ol>
+      <p class="muted">macOS can't change a Multi-Output Device's volume with the keyboard keys. Use your headphones' own volume or the meeting app's slider.</p>
+    </div>
+
+    <div data-tab-panel="win">
+      <ol>
+        <li>Install <strong>VB-CABLE</strong> (free) from vb-audio.com/Cable and restart.</li>
+        <li>In Zoom / Meet / Teams, set the <strong>speaker</strong> output to <strong>CABLE Input</strong>. Leave the microphone on your real mic.</li>
+        <li>To still hear the call: Sound settings &rarr; <strong>Recording</strong> tab &rarr; <strong>CABLE Output</strong> &rarr; Properties &rarr; <strong>Listen</strong> &rarr; tick <em>Listen to this device</em> and choose your headphones.</li>
+        <li>In QuickResume: <strong>Their audio</strong> = <em>Loopback device</em> &rarr; CABLE Output, <strong>Your microphone</strong> = your real microphone. Press <em>Test levels</em>.</li>
+      </ol>
+    </div>
+
+    <div data-tab-panel="linux">
+      <p>Create a virtual output and play it back to your speakers so you can still hear it (PipeWire and PulseAudio):</p>
+<pre>pactl load-module module-null-sink sink_name=interview sink_properties=device.description=Interview
+pactl load-module module-loopback source=interview.monitor sink=@DEFAULT_SINK@</pre>
+      <ol>
+        <li>Set the meeting app's <strong>speaker</strong> output to <strong>Interview</strong>.</li>
+        <li>In QuickResume: <strong>Their audio</strong> = <em>Loopback device</em> &rarr; <strong>Monitor of Interview</strong>.</li>
+      </ol>
+      <p class="muted">These commands last until you log out. Add them to your session startup to keep them.</p>
+    </div>
+  </div>
+
+  <p style="margin-top:14px;"><strong>Wear headphones.</strong> With speakers, your microphone also picks up the other person and the transcript can show repeated lines.</p>
+  <p class="muted">If the <em>Their audio</em> meter stays flat, the meeting's speaker output is not set to the cable. Browsers only list the device after it is installed, so press <em>Refresh devices</em> after installing it.</p>
+</div>

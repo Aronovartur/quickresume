@@ -1,0 +1,3 @@
+/* Swiss single column: left-aligned, black rules, maximum density. */
+.rr-contact { font-family: var(--mono-font); font-size: var(--fs-xs); }
+.rr-h2 { border-bottom-color: #000; }

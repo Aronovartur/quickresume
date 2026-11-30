@@ -1,0 +1,22 @@
+Alex Chen
+Montréal, QC | alex.chen@example.com | +1 514 555 0142
+
+September 26, 2026
+
+Hiring Manager
+Example Systems
+
+**Application for Senior Software Engineer**
+
+Dear hiring team,
+
+I am applying for the Senior Software Engineer role at Example Systems. My experience building internal tools and reliable services aligns with your team's focus on dependable software and clear communication.
+
+At Example Labs, I worked with product and operations colleagues to improve a reporting workflow. We reduced processing time by **20%**, documented the deployment steps, and added checks that made unexpected input easier to diagnose. I used Python, SQL, and C++ to investigate issues and deliver maintainable changes.
+
+I value practical engineering habits: writing clear tests, discussing trade-offs early, and keeping colleagues informed. On a recent migration, I documented the decisions and coordinated a staged rollout so the support team could respond confidently to questions.
+
+I would welcome the opportunity to discuss how this experience could support your engineering team. Thank you for considering my application.
+
+Sincerely,
+Alex Chen

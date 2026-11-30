@@ -1,0 +1,33 @@
+/* Shared base for the ported single-column templates; each template file
+   below overrides only what makes it distinct. Values come from the :root
+   variables resume_templates.build_css() emits. */
+* { box-sizing: border-box; }
+body { font-family: var(--body-font); font-size: var(--fs); line-height: var(--lh); color: #1f2937; margin: 0; }
+.resume-render { width: 100%; }
+.rr-name { font-family: var(--hdr-font); font-size: var(--fs-name); font-weight: 700; color: #000; line-height: 1.15; margin-bottom: 2pt; }
+.rr-contact { font-size: var(--fs-sm); color: #4b5563; }
+.rr-hr { display: none; }
+.rr-section { margin-bottom: var(--sec-gap); }
+.rr-section:last-child { margin-bottom: 0; }
+.rr-h2 {
+  font-family: var(--hdr-font); font-size: var(--fs-h2); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; color: #000;
+  border-bottom: 0.8pt solid #9ca3af; padding-bottom: 1.5pt; margin: var(--sec-gap) 0 var(--item-gap);
+  break-after: avoid;
+}
+.rr-section:first-of-type .rr-h2 { margin-top: 0; }
+.rr-role { margin-bottom: var(--role-gap); }
+.rr-role:last-child { margin-bottom: 0; }
+.rr-role-title { font-weight: 700; color: #000; break-after: avoid; }
+.rr-ti { font-weight: 600; color: #374151; }
+.rr-role-meta { display: flex; justify-content: space-between; gap: 12pt; font-size: var(--fs-sm); color: #4b5563; margin-bottom: var(--item-gap); break-after: avoid; }
+.rr-role-meta .rr-sep { display: none; }
+.rr-dates { white-space: nowrap; margin-left: auto; }
+.rr-role-tools { font-size: var(--fs-sm); color: #374151; margin: 0 0 var(--item-gap); }
+.rr-tools-label { font-weight: 700; }
+.rr-p { margin: 0 0 var(--item-gap); }
+.rr-bullets { margin: 0; padding-left: 13pt; }
+.rr-bullets li { margin-bottom: var(--item-gap); }
+.rr-bullets li:last-child { margin-bottom: 0; }
+strong { font-weight: 700; }
+em { font-style: italic; }

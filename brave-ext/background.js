@@ -1,29 +1,30 @@
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const QUICKRESUME_URL = 'http://localhost:8888/api/job-descriptions/push/';
+const DEFAULT_QUICKRESUME_BASE_URL = 'http://localhost:8000';
 
-const SYSTEM_PROMPT = `You are a job posting parser. Extract the job information from the HTML provided.
+// The LLM only labels the posting (title + company). The description text is
+// taken verbatim from the page by the content script, so it is never sent to
+// the model for rewriting and never comes back as output tokens.
+const SYSTEM_PROMPT = `Identify the job title and hiring company from the job posting excerpt.
+Return ONLY a JSON object: {"title": string, "company": string}.
+No markdown, no extra text. Use "" for company only if it cannot be determined.
+If no explicit title is present, derive it from the page title (drop site-name suffixes like " - Indeed").`;
 
-Return ONLY a valid JSON object with exactly these four keys:
-- "title": the job title (string, e.g. "Senior Software Engineer")
-- "company": the company name (string, e.g. "Acme Corp")
-- "content": the full job description as clean plain text with no HTML tags (string)
-- "url": the page URL provided by the user (string)
-
-Rules:
-- Never wrap the JSON in markdown code fences or add any extra text.
-- If you cannot determine title or company, use an empty string.
-- Strip all HTML tags from content but preserve line breaks as newlines.
-- Keep content complete — do not summarise or truncate it.`;
+// Excerpt size sent to the model; titles and companies sit at the top of a posting.
+const LLM_EXCERPT_CHARS = 1500;
+const MAX_CONTENT_CHARS = 60000;
 
 async function getSettings() {
   return new Promise((resolve) => {
-    chrome.storage.sync.get({ apiKey: '', model: 'meta-llama/llama-3.2-3b-instruct:free' }, resolve);
+    chrome.storage.sync.get({
+      apiKey: '',
+      model: 'meta-llama/llama-3.2-3b-instruct:free',
+      quickresumeUrl: DEFAULT_QUICKRESUME_BASE_URL,
+      quickresumeApiKey: '',
+    }, resolve);
   });
 }
 
-async function extractJobDetails(html, url, apiKey, model) {
-  const truncatedHtml = html.length > 20000 ? html.slice(0, 20000) + '…' : html;
-
+async function labelWithLlm(excerpt, url, pageTitle, apiKey, model) {
   let response;
   try {
     response = await fetch(OPENROUTER_URL, {
@@ -36,11 +37,12 @@ async function extractJobDetails(html, url, apiKey, model) {
       },
       body: JSON.stringify({
         model,
+        max_tokens: 100,
+        temperature: 0,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: `URL: ${url}\n\nHTML:\n${truncatedHtml}` },
+          { role: 'user', content: `URL: ${url}\nPage title: ${pageTitle || ''}\n\nExcerpt:\n${excerpt}` },
         ],
-        temperature: 0,
       }),
     });
   } catch (networkErr) {
@@ -73,48 +75,81 @@ async function extractJobDetails(html, url, apiKey, model) {
   }
 
   const raw = (data.choices?.[0]?.message?.content || '').trim();
-  if (!raw) {
-    const finishReason = data.choices?.[0]?.finish_reason;
-    throw new Error(`[OpenRouter] Model returned an empty response (finish_reason: ${finishReason || 'unknown'}). Try a different model.`);
-  }
-
-  // Strip markdown code fences if model wraps response anyway
-  const cleaned = raw
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
-    .trim();
-
-  let parsed;
+  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   try {
-    parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(cleaned);
+    return { title: String(parsed.title || '').trim(), company: String(parsed.company || '').trim() };
   } catch (_) {
-    const preview = cleaned.slice(0, 120).replace(/\n/g, ' ');
-    throw new Error(`[OpenRouter] Model returned invalid JSON. Raw output: "${preview}…". Try google/gemini-flash-1.5-8b.`);
+    // A labelling miss is not worth failing the clip over; fall back to the page title.
+    return { title: '', company: '' };
   }
-
-  parsed.url = url;
-  return parsed;
 }
 
-async function pushJobDescription(jobData) {
+// Deterministic first: schema.org JobPosting JSON-LD (read by the content
+// script) already carries title, company and description on most job boards,
+// so those clips need no LLM call at all. The model is asked only for
+// whichever of title/company is still missing, from a short excerpt.
+async function extractJobDetails({ text, jobPosting, url, pageTitle }, apiKey, model) {
+  let content = (text || '').trim();
+  if (!content && jobPosting?.description) content = stripHtmlTags(jobPosting.description);
+  content = content.slice(0, MAX_CONTENT_CHARS);
+
+  let title = (jobPosting?.title || '').trim();
+  let company = (jobPosting?.company || '').trim();
+
+  if ((!title || !company) && apiKey) {
+    const labels = await labelWithLlm(content.slice(0, LLM_EXCERPT_CHARS), url, pageTitle, apiKey, model);
+    title = title || labels.title;
+    company = company || labels.company;
+  }
+
+  return {
+    title: title || (pageTitle || '').trim(),
+    company,
+    content,
+    url,
+  };
+}
+
+function stripHtmlTags(html) {
+  return html
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}
+
+async function pushJobDescription(jobData, quickresumeUrl, quickresumeApiKey) {
+  const base = (quickresumeUrl || DEFAULT_QUICKRESUME_BASE_URL).replace(/\/$/, '');
+  const pushUrl = `${base}/api/job-descriptions/push/`;
+
   let response;
   try {
-    response = await fetch(QUICKRESUME_URL, {
+    response = await fetch(pushUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': quickresumeApiKey || '',
+      },
       body: JSON.stringify(jobData),
     });
   } catch (networkErr) {
-    throw new Error(`[QuickResume] Cannot reach localhost:8000 — is the Django server running? (${networkErr.message})`);
+    throw new Error(`[QuickResume] Cannot reach ${base} — is the server running and the URL correct in the extension settings? (${networkErr.message})`);
   }
 
+  if (response.status === 401) {
+    throw new Error('[QuickResume] 401 Unauthorized — set the correct QuickResume API key in the extension popup.');
+  }
   if (response.status === 400) {
     let detail = '';
     try { detail = (await response.json())?.error || ''; } catch (_) {}
     throw new Error(`[QuickResume] 400 Bad request${detail ? ': ' + detail : ' — the extracted data was incomplete.'}`);
   }
   if (response.status === 404) {
-    throw new Error('[QuickResume] 404 — /api/job-descriptions/push/ not found. Check Django urls.py.');
+    throw new Error('[QuickResume] 404 — /api/job-descriptions/push/ not found. Check the URL in the extension settings.');
   }
   if (response.status === 500) {
     throw new Error('[QuickResume] 500 Server error — check your Django logs for a traceback.');
@@ -134,19 +169,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     if (!tabId) return;
 
     try {
-      const { apiKey, model } = await getSettings();
+      const { apiKey, model, quickresumeUrl, quickresumeApiKey } = await getSettings();
 
-      if (!apiKey) {
-        chrome.tabs.sendMessage(tabId, {
-          action: 'showToast',
-          success: false,
-          message: '[Config] No OpenRouter API key set — open the extension popup to configure it.',
-        });
-        return;
-      }
-
-      const jobData = await extractJobDetails(msg.html, msg.url, apiKey, model);
-      await pushJobDescription(jobData);
+      const jobData = await extractJobDetails(msg, apiKey, model);
+      await pushJobDescription(jobData, quickresumeUrl, quickresumeApiKey);
 
       chrome.tabs.sendMessage(tabId, { action: 'showToast', success: true });
     } catch (err) {
@@ -157,4 +183,47 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
       });
     }
   })();
+});
+
+// --- Ontario Public Service board capture -------------------------------
+// gojobs.js parses the OPS board deterministically in the page and sends the
+// structured rows here. No LLM call: unlike the general clipper, these
+// postings arrive already in their final shape.
+async function pushGovJobPostings(postings, quickresumeUrl, quickresumeApiKey) {
+  const base = (quickresumeUrl || DEFAULT_QUICKRESUME_BASE_URL).replace(/\/$/, '');
+  const captureUrl = `${base}/govjobs/api/capture/`;
+
+  let response;
+  try {
+    response = await fetch(captureUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': quickresumeApiKey || '',
+      },
+      body: JSON.stringify({ source: 'gojobs_on', postings }),
+    });
+  } catch (networkErr) {
+    throw new Error(`Cannot reach ${base} (${networkErr.message})`);
+  }
+
+  if (response.status === 401) throw new Error('401 — set your QuickResume API key in the extension popup.');
+  if (response.status === 404) throw new Error('404 — /govjobs/api/capture/ not found. Is the govjobs app installed?');
+  if (!response.ok) throw new Error(`Unexpected ${response.status} from the server.`);
+  return response.json();
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.action !== 'gojobsCaptured') return;
+
+  (async () => {
+    try {
+      const { quickresumeUrl, quickresumeApiKey } = await getSettings();
+      sendResponse(await pushGovJobPostings(msg.postings, quickresumeUrl, quickresumeApiKey));
+    } catch (err) {
+      sendResponse({ error: err.message });
+    }
+  })();
+
+  return true; // keep the message channel open for the async reply
 });

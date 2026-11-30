@@ -1,182 +1,203 @@
 # QuickResume
 
-QuickResume is an AI-powered Django web application that helps candidates tailor their resumes to specific job descriptions. By leveraging the OpenRouter API, the application processes a source resume alongside a target job description and generates an optimized, tailored resume.
+A self-hosted workspace for job hunting: keep your real experience in one
+place, tailor a resume and cover letter to each job with an AI model, check
+the result, and keep an honest record of what you actually sent.
 
-## ⚠️ Security Notice
+> **⚠️ Status:** this is a personal project, largely written with AI coding
+> tools, and it is used by its author day to day. It is **not**
+> production-ready, has not had a security review, and comes with no
+> guarantees. Expect bugs, breaking changes and rough edges. Run it on your
+> own machine or a server you control, and don't put other people's data in
+> it unless you're comfortable with that.
 
-**This application is designed for localhost development only.** Do not expose this application to a network or the public internet without addressing the security configurations documented in [SECURITY_NOTES.md](SECURITY_NOTES.md). Key concerns include:
-- CSRF protection is disabled on the job description API
-- API keys are stored in plain text
-- Debug mode is enabled by default
+## What it does
 
-For deployment to production or shared networks, see [SECURITY_NOTES.md](SECURITY_NOTES.md) for required changes.
+**Resumes and cover letters**
+- Keep several master resumes (import from PDF/DOCX or write them in the app).
+- Tailor one to a job description with any model on
+  [OpenRouter](https://openrouter.ai/), or fully offline with
+  [Ollama](https://ollama.com/). Single runs, batches, and an automatic queue.
+- Code, not the model, does the parts that must be exact: restoring tools and
+  projects from your master, fitting the page by measurement, and checking
+  that dates, employers and claims still match your source.
+- PDF rendering in several templates, a form-based designer with live preview,
+  DOCX export, and ATS-style parse and keyword checks.
+- Revision history for resumes and cover letters, a section-by-section editor
+  with diffs, and an evidence library you can link claims to before approving
+  a final "application packet" (PDF + DOCX + plain text + manifest).
 
----
+**Finding and tracking jobs**
+- Application board with stages, notes, confirmed submission records and
+  stage history.
+- Job sources: company careers pages (Greenhouse, Lever, Ashby, Workday and
+  more), Brave Search company discovery, Government of Canada and Ontario
+  Public Service postings, and the Remotive remote-jobs API.
+- Browser extensions for Brave/Chrome and Firefox that clip a job posting from
+  any page into the app.
+- Optional Gmail sync that *proposes* stage updates from recruiter emails for
+  you to accept or undo.
 
-## Prerequisites
+**Preparing and learning**
+- Gap analysis against your master resume, rejection retrospectives, and an
+  advisor chat with tool access to your jobs and applications (also exposed as
+  an MCP server).
+- Interview recording from the browser with local Whisper transcription.
+- A model-evaluation dashboard for comparing models on fixed test cases.
 
-- **Python 3.9+**
-- **Brave Browser** (or Chrome) — required only if you want to use the JD Clipper extension
-- **OpenRouter API Key**: An active API key from [OpenRouter](https://openrouter.ai/) is required for the AI tailoring features.
-  - Get one for free at [openrouter.ai/keys](https://openrouter.ai/keys)
+Everything is scoped per user, and **Export My Data** gives you a
+ZIP of your records and files.
 
-## Quick Start (TL;DR)
+## How generation works
 
-1. `python3 -m venv venv && source venv/bin/activate` (or `venv\Scripts\activate` on Windows)
-2. `pip install -r requirements.txt`
-3. `cp .env.example .env` — then edit `.env` and add your OpenRouter API key
-4. `python manage.py migrate`
-5. `python manage.py runserver 8888` — starts the server on port 8888
-6. Open `http://127.0.0.1:8888/` in your browser
-7. *(Optional)* Load the extension from `brave-ext/` folder to clip job postings from any webpage
+There are two methods, chosen per user on the Settings page:
 
-## Full Setup Instructions
+- **Current (default).** One tailoring call with a short system prompt
+  ([`resume/services/openrouter.py`](resume/services/openrouter.py)), followed
+  by deterministic post-processing: restore preserved sections, fit the page,
+  then fidelity, chronology, AI-phrase and QA checks.
+- **New (in progress).** Your master resume becomes a *fact base* of individual
+  accomplishments with their metrics, dates and evidence. Scoring and selection
+  against the job description happen in code, and the model only drafts
+  phrasings that you approve before the resume is assembled and verified. Lives
+  in [`factbase/`](factbase/); design notes in
+  [`docs/specs/new-generation-method.md`](docs/specs/new-generation-method.md).
 
-Follow these steps to launch the application locally.
+**Privacy note:** with a cloud model, your resume text and the job description
+are sent to OpenRouter and the model provider you choose. Use an Ollama model
+if you want generation to stay on your machine.
 
-### 1. Set Up the Virtual Environment
+## Quick start
 
-It is recommended to use a virtual environment to manage dependencies. From the root of the project directory (`quickresume`), create and activate a virtual environment:
+### No terminal: double-click installer (Mac / Windows)
+
+1. Download this repository (green **Code** button → **Download ZIP**) and
+   unzip it.
+2. Double-click the script for your system:
+
+   | Computer | File |
+   |---|---|
+   | Mac | [`deploy-local-mac.command`](deploy-local-mac.command) |
+   | Windows | [`deploy-local-windows.bat`](deploy-local-windows.bat) |
+
+   It installs Docker Desktop if needed, builds a single container with
+   PostgreSQL and the app, and opens <http://localhost:8000>. The first run
+   takes several minutes; later runs take seconds.
+3. Open **Settings** in the app and add an OpenRouter API key (or point it at
+   your Ollama server). There's no account to create: local installs sign you
+   in automatically.
+
+First-run security prompts: on a Mac, right-click the `.command` file and
+choose **Open**; on Windows, click **More info → Run anyway** on the
+SmartScreen banner.
+
+After that, the app runs as the `quickresume-local` container in Docker
+Desktop; use its Start/Stop buttons. Your data lives in Docker volumes and
+survives restarts. It's only removed if you delete those volumes (or run
+`docker compose -f docker-compose.local.yml down -v`).
+
+### Already have Docker (including Linux)
 
 ```bash
-# Create a virtual environment named "venv"
+./deploy-local.sh
+```
+
+or run the compose file directly:
+
+```bash
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+> Local mode skips the login on purpose. Never expose a local-mode instance
+> beyond your own machine.
+
+### On a server
+
+[`deploy.sh`](deploy.sh) sets up an Ubuntu VPS with Docker Compose (PostgreSQL,
+the app, nginx) behind your own domain, with real accounts and logins. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Development setup
+
+Requirements: Python 3.12+, PostgreSQL, and Pango for PDF rendering
+(`brew install pango`, or `apt-get install libpango-1.0-0 libpangoft2-1.0-0`).
+
+```bash
 python3 -m venv venv
-
-# Activate the virtual environment
-# On macOS/Linux:
 source venv/bin/activate
-# On Windows:
-# venv\Scripts\activate
-```
-
-### 2. Install Dependencies
-
-Install the required Python packages using `pip`:
-
-```bash
 pip install -r requirements.txt
-```
-
-### 3. Configure Environment Variables
-
-The application relies on environment variables for configuration. Create a `.env` file by copying the provided example:
-
-```bash
-cp .env.example .env
-```
-
-Open the `.env` file in your preferred text editor and fill in the required values:
-- `SECRET_KEY`: A secure, random string for Django's cryptographic signing.
-- `OPENROUTER_API_KEY`: Your OpenRouter API key.
-- `DEBUG`: Set to `True` for development, `False` for production.
-
-*(Optional)* You can also override the default `DB_PATH` and `MEDIA_ROOT` if needed, as shown in the `.env.example`.
-
-### 4. Initialize the Database
-
-Apply the Django database migrations to set up the default SQLite database:
-
-```bash
+cp .env.example .env      # set SECRET_KEY and PGPASSWORD at minimum
 python manage.py migrate
-```
-
-### 5. Launch the Application
-
-Start the Django development server:
-
-```bash
+python manage.py createsuperuser   # or set LOCAL_MODE=True in .env to skip logins
 python manage.py runserver
 ```
 
-*(Note: If port 8000 is occupied, you can run it on a different port, e.g., `python manage.py runserver 8888`)*
+Optional extras:
+- `pip install -r requirements-transcription.txt` for interview transcription.
+- `python manage.py recover_workers --watch` in a second terminal, so stalled
+  background workers are recovered (the Docker setups start this for you).
 
-## Usage Guide
+### Configuration
 
-1. Open your web browser and navigate to the local server URL (typically `http://127.0.0.1:8888/`).
-2. **Submit Base Material:** You will be prompted to supply your base resume and the target job description you are applying for.
-3. **Configure Settings:** You can configure application-specific settings (including storing your `openrouter_api_key` through the app UI if implemented).
-4. **Tailor Resume:** Trigger the tailored generation. The backend will interface with OpenRouter to refine the resume content.
-5. **Export:** Once processed, you can review the results and potentially export them (PDF/Docx features are supported in the backend).
+Settings come from `.env` (see [`.env.example`](.env.example)). Most API keys
+can also be entered per user on the Settings page.
 
----
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | Django signing key. Required. |
+| `DEBUG` | `True` for development. With `False`, also set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. |
+| `LOCAL_MODE` | `True` signs every request in as one local admin. Localhost only. |
+| `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` | PostgreSQL connection. |
+| `OPENROUTER_API_KEY` | Default OpenRouter key (optional if set in Settings). |
+| `BRAVE_SEARCH_API_KEY`, `PERPLEXITY_API_KEY` | Company discovery and enrichment. |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Gmail sync. |
+| `WHISPER_MODEL`, `WHISPER_WORKERS`, … | Interview transcription tuning. |
+| `PUBLIC_BASE_URL`, `TIME_ZONE`, `MEDIA_ROOT` | Shareable links, display timezone, file storage. |
 
-## Brave Extension — JD Clipper (Optional)
+### Tests
 
-### What is it?
-
-The `brave-ext/` directory contains a **built-in** Brave/Chrome extension that lets you clip job postings directly from any web page and instantly send them to your local QuickResume server. No manual copy-paste needed — just click and go.
-
-**Note**: This extension is optional. You can use QuickResume without it by manually creating job descriptions in the web UI.
-
-### How it works
-
-1. You open a job posting in Brave.
-2. You click the extension icon and press **Pick Element on Page**.
-3. You hover over the job description element on the page (it highlights in blue) and click it.
-4. The extension sends the element's HTML to OpenRouter, which extracts the job title, company, and description text into structured JSON.
-5. That JSON is pushed to your local QuickResume server (`/api/job-descriptions/push/`).
-6. A green **✓ JD Added** toast appears on the page confirming success.
-
-### Setup the Extension
-
-**Before starting**: Make sure the QuickResume server is already running on port 8888:
 ```bash
-python manage.py runserver 8888
+python manage.py test
 ```
 
-**Steps to load the extension**:
+The test runner creates a throwaway database, so your Postgres role needs
+`CREATEDB`. For coverage: `pip install -r requirements-dev.txt`, then
+`coverage run manage.py test && coverage report -m`. CI runs the same suite on
+pushes and pull requests to `main`
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 
-1. Open `brave://extensions` in the address bar of Brave (or `chrome://extensions` for Chrome)
-2. Toggle **Developer mode** (switch in the top-right corner)
-3. Click **Load unpacked**
-4. Navigate to the `brave-ext/` folder in this project and select it
-5. The extension icon will appear in your toolbar — click it to pin for easy access
+## Project layout
 
-### Configuring the Extension
+A Django monolith on PostgreSQL with server-rendered pages and subprocess
+background workers.
 
-Click the extension icon to open the settings popup. You **must** configure:
+| Path | What's there |
+|---|---|
+| [`resume/`](resume/) | Core app: master resumes, job descriptions, applications, generation, PDF/DOCX, ATS checks, settings. |
+| [`factbase/`](factbase/) | The new generation method (fact base, scoring, drafting, assembly). |
+| [`workers/`](workers/) | Background worker leases and recovery. |
+| [`surveillance/`](surveillance/) | Company tracking, careers-page scrapers, discovery, manual job runs. |
+| [`govjobs/`](govjobs/), [`remotejobs/`](remotejobs/) | Government and remote job postings. |
+| [`advisor/`](advisor/) | Advisor chat, its tools, and the MCP server. |
+| [`analysis/`](analysis/) | Gap analysis, corpus analysis, rejection retrospectives. |
+| [`interviews/`](interviews/) | Interview recording and transcription. |
+| [`model_gym/`](model_gym/) | Model evaluation runs and regression gate. |
+| [`brave-ext/`](brave-ext/), [`firefox-ext/`](firefox-ext/) | Job-posting clipper extensions. |
+| [`gmail_token_manager/`](gmail_token_manager/) | Helper scripts for Gmail OAuth tokens in Google's testing mode. |
+| [`docs/`](docs/) | User guide, deployment guide, roadmaps and design specs. |
 
-| Setting | Value |
-|---------|-------|
-| **OpenRouter API Key** | Your key from [openrouter.ai/keys](https://openrouter.ai/keys). **Required.** |
-| **Model** | Model for parsing job descriptions. Defaults to free `meta-llama/llama-3.2-3b-instruct:free`. Recommended: `google/gemini-flash-1.5-8b` for better accuracy. |
+## Documentation
 
-Settings are saved automatically when you blur each field.
+- [User guide](docs/USER_GUIDE.md): revisions, evidence and claim review,
+  section editing, packets, Gmail review, Ollama, interviews, government
+  screening questions, company discovery, the browser extension, and more.
+- [Deployment](docs/DEPLOYMENT.md): running it on a VPS, updates, backups.
+- [Feature roadmap](docs/FEATURE_ROADMAP.md) and
+  [design specs](docs/specs/).
 
-### Using the Extension
+## License
 
-Once configured:
-1. Navigate to any job posting on any website
-2. Click the extension icon in your toolbar
-3. Click **Pick Element on Page**
-4. Hover over the job description text (it highlights in blue) and click it
-5. The extension parses the job posting and sends it to QuickResume
-6. You'll see a green **✓ JD Added** confirmation toast
-7. Go back to `http://127.0.0.1:8888/` and the job description is ready to use
-
-### Extension Requirements
-
-- **QuickResume server must be running** on port 8888 (not configurable)
-- **Valid OpenRouter API key** configured in the extension popup
-- **JavaScript enabled** in your browser
-
-### Troubleshooting the Extension
-
-| Issue | Solution |
-|-------|----------|
-| Extension doesn't appear | Reload the extension on `brave://extensions` or restart Brave |
-| "JD Added" doesn't show | Check that the server is running on port 8888 |
-| Parsing fails or is inaccurate | Try switching to a better model like `google/gemini-flash-1.5-8b` |
-| Changes don't take effect | Reload extension for manifest/JS changes; close/reopen popup for settings |
-
----
-
-## Workflow Example
-
-1. **Start the server**: `python manage.py runserver 8888`
-2. **Open QuickResume**: Navigate to `http://127.0.0.1:8888/`
-3. **Add a master resume**: Upload or paste your base resume
-4. **Use the extension** *(optional)*: Find a job posting online → click extension → pick the JD element → it gets added automatically
-5. **Or manually add a job description**: Paste or upload the job posting in the web UI
-6. **Generate tailored resume**: Select your base resume + job description → click Generate
-7. **Review and export**: Download the PDF or copy the tailored resume text
+Apache License 2.0, see [LICENSE](LICENSE). Parts of the tailoring checks and
+the resume templates are adapted from
+[Resume Matcher](https://github.com/srbhr/Resume-Matcher); see
+[NOTICE](NOTICE) for details.

@@ -1,0 +1,86 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Candidate Profile — QuickResume{% endblock %}
+{% block page_title %}Ideal Candidate Profile{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'analysis_candidate_profile_list' %}" class="btn btn-secondary btn-sm">&larr; Candidate Profile</a>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span>Profile across {{ run.job_description_count }} job description{{ run.job_description_count|pluralize }}</span>
+    {% if run.status == 'completed' %}
+    <span class="badge badge-green">Completed</span>
+    {% elif run.status == 'failed' %}
+    <span class="badge badge-red">Failed</span>
+    {% else %}
+    <span class="badge badge-blue">Generating</span>
+    {% endif %}
+  </div>
+  <div style="font-size:12px;color:var(--text-muted);">
+    {{ run.created_at|date:"M j, Y g:i A" }} &middot; <code>{{ run.model_id|default:"—" }}</code>
+  </div>
+  {% if run.status == 'failed' %}
+  <div class="alert alert-error" style="margin-top:12px;">{{ run.error }}</div>
+  {% endif %}
+</div>
+
+{% if run.status == 'completed' %}
+
+{% if run.summary %}
+<div class="card">
+  <div class="card-title">Summary</div>
+  <p style="font-size:14px;white-space:pre-wrap;margin:0;">{{ run.summary }}</p>
+</div>
+{% endif %}
+
+{% if run.core_skills %}
+<div class="card">
+  <div class="card-title">&#129504; Core Skills</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.core_skills }}</div>
+</div>
+{% endif %}
+
+{% if run.tools_technologies %}
+<div class="card">
+  <div class="card-title">&#128295; Tools &amp; Technologies</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.tools_technologies }}</div>
+</div>
+{% endif %}
+
+{% if run.qualifications %}
+<div class="card">
+  <div class="card-title">&#127891; Qualifications</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.qualifications }}</div>
+</div>
+{% endif %}
+
+{% if run.keywords_phrasing %}
+<div class="card">
+  <div class="card-title">&#128273; Keywords &amp; Phrasing</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.keywords_phrasing }}</div>
+</div>
+{% endif %}
+
+{% if run.seniority_notes %}
+<div class="card">
+  <div class="card-title">&#128200; Seniority Signals</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.seniority_notes }}</div>
+</div>
+{% endif %}
+
+{% if run.outliers %}
+<div class="card">
+  <div class="card-title">&#128064; Outliers</div>
+  <div style="font-size:14px;white-space:pre-wrap;">{{ run.outliers }}</div>
+</div>
+{% endif %}
+
+{% elif run.status == 'generating' %}
+<div class="alert alert-info">&#8987; Still analyzing — refresh this page in a bit.</div>
+{% endif %}
+
+{% endblock %}

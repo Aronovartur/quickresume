@@ -1,0 +1,116 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Agent — QuickResume{% endblock %}
+{% block page_title %}Advisor &rsaquo; Agent{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'advisor_session_list' %}" class="btn btn-secondary btn-sm">&larr; Advisor chats</a>
+{% endblock %}
+
+{% block content %}
+{% if new_key %}
+<div class="card" style="border:1px solid var(--accent);">
+  <div class="card-title"><span class="title-icon">&#128273;</span> Key for "{{ new_key.name }}" &mdash; copy it now</div>
+  <p class="form-help">This is the only time the key is shown. Only a hash is stored, so a lost key cannot be recovered: revoke it and make another.</p>
+  <pre style="user-select:all;overflow-x:auto;padding:10px;border-radius:6px;background:var(--bg-secondary, rgba(127,127,127,.12));">export QUICKRESUME_AGENT_KEY={{ new_key.key }}</pre>
+  <p class="form-help" style="margin-top:12px;"><strong>Claude Code</strong> (signed in with your Claude plan):</p>
+  <pre style="user-select:all;overflow-x:auto;padding:10px;border-radius:6px;background:var(--bg-secondary, rgba(127,127,127,.12));">claude mcp add --transport http quickresume {{ mcp_url }} --header "Authorization: Bearer $QUICKRESUME_AGENT_KEY"</pre>
+  <p class="form-help"><strong>Codex CLI</strong> (signed in with ChatGPT), in <code>~/.codex/config.toml</code>:</p>
+  <pre style="user-select:all;overflow-x:auto;padding:10px;border-radius:6px;background:var(--bg-secondary, rgba(127,127,127,.12));">[mcp_servers.quickresume]
+url = "{{ mcp_url }}"
+bearer_token_env_var = "QUICKRESUME_AGENT_KEY"</pre>
+  <p class="form-help">CLI syntax changes between versions; if a command is rejected, check <code>claude mcp add --help</code> or the Codex MCP docs. Keep the key in an environment variable, not in a file you commit.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#129302;</span> Agent connections</div>
+  <p class="form-help" style="margin-bottom:12px;">
+    Let Claude Code or the Codex CLI work with your job search through QuickResume's MCP endpoint
+    (<code>{{ mcp_url }}</code>). The agent never gets your database: it can only call the tools you switch on
+    below, each returns just what its task needs, and your resume text, settings and API keys are never available.
+    Resume generation always goes through your existing OpenRouter workflow, not the agent's own model.
+  </p>
+  {% if insecure %}
+  <p class="form-help" style="color:var(--danger, #c0392b);"><strong>This site is not on HTTPS.</strong> The key would travel unencrypted from the CLI. Use HTTPS before connecting an agent from another machine.</p>
+  {% endif %}
+
+  {% if connections %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Can</th><th>Key</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for c in connections %}
+        <tr>
+          <td><strong>{{ c.name }}</strong><div class="form-help">created {{ c.created_at|date:"M j, Y" }}</div></td>
+          <td style="font-size:13px;">{{ c.scope_labels|join:", " }}</td>
+          <td><code>{{ c.key_hint }}&hellip;</code></td>
+          <td style="font-size:13px;">{% if c.last_used_at %}{{ c.last_used_at|date:"M j, H:i" }}{% else %}never{% endif %}</td>
+          <td>
+            {% if c.suspended_at %}
+              <span class="badge badge-red">Suspended</span>
+              <div class="form-help" style="max-width:260px;">{{ c.suspension_reason }}</div>
+            {% else %}<span class="badge badge-green">Active</span>{% endif %}
+          </td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            {% if c.suspended_at %}
+            <form method="post" action="{% url 'advisor_agent_reenable' c.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Re-enable</button></form>
+            {% endif %}
+            <form method="post" action="{% url 'advisor_agent_revoke' c.pk %}" onsubmit="return confirm('Revoke this connection? Its key stops working immediately.');">{% csrf_token %}<button class="btn btn-danger btn-sm">Revoke</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><h3>No agent connections yet</h3><p>Create one below to get a key for your CLI.</p></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">New connection</div>
+  {% if at_limit %}
+    <p class="form-help">You have the maximum number of active connections. Revoke one to add another.</p>
+  {% else %}
+  <form method="post" action="{% url 'advisor_agent_create' %}">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label" for="agent-name">Name</label>
+      <input class="form-control" id="agent-name" name="name" maxlength="80" required placeholder="Claude Code on my laptop">
+    </div>
+    <div class="form-group">
+      <div class="form-label">What may it do?</div>
+      {% for value, label, help, default in scope_choices %}
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;">
+        <input type="checkbox" name="scopes" value="{{ value }}" {% if default %}checked{% endif %} style="margin-top:4px;">
+        <span><strong>{{ label }}</strong><div class="form-help">{{ help }}</div></span>
+      </label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary">Create connection</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if recent %}
+<div class="card">
+  <div class="card-title">Recent agent activity</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>Tool</th><th>Connection</th><th>Result</th></tr></thead>
+      <tbody>
+      {% for row in recent %}
+        <tr>
+          <td style="white-space:nowrap;font-size:13px;">{{ row.created_at|date:"M j, H:i:s" }}</td>
+          <td><code>{{ row.path|cut:"mcp:" }}</code></td>
+          <td style="font-size:13px;">{{ row.detail|truncatechars:60 }}</td>
+          <td>{% if row.kind == 'suspension' %}<span class="badge badge-red">suspended</span>{% elif row.status_code and row.status_code >= 400 %}<span class="badge badge-yellow">{{ row.status_code }}</span>{% else %}<span class="badge badge-green">ok</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

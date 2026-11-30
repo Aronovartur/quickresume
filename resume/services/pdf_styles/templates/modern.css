@@ -1,0 +1,6 @@
+/* Modern: centered header, short accent bar under the name, accent headers. */
+.rr-name, .rr-contact { text-align: center; }
+.rr-name::after { content: ""; display: block; width: 45pt; height: 2pt; background: var(--accent); margin: 4pt auto 3pt; }
+.rr-h2 { color: var(--accent); border-bottom: 1.5pt solid var(--accent); }
+.rr-bullets li::marker { color: var(--accent); }
+.rr-tools-label { color: var(--accent); }

@@ -1,0 +1,87 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Interview prep — {{ resume.application.job_description.title }} — QuickResume{% endblock %}
+{% block page_title %}Interview prep{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">&larr; Back to resume</a>
+  <form method="post" action="{% url 'interview_prep' resume.pk %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-sm">{% if prep %}&#8635; Regenerate{% else %}Generate{% endif %}</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+{% if not content %}
+<div class="card">
+  <div class="card-title">No interview prep yet</div>
+  <p style="font-size:14px;line-height:1.6;">
+    Generate likely questions, project follow-ups, honest skill gaps and talking points from this
+    resume and the job posting. Everything is grounded in what the resume says; a requirement the
+    resume does not show appears as something to prepare for, never as a claimed skill.
+  </p>
+</div>
+{% else %}
+{% if stale %}
+<div class="card" style="border-color:var(--warning);">
+  <div style="font-size:13px;">This was written from an earlier revision of the resume (revision {{ prep.resume_revision_number }}; current is {{ resume.revision_number }}). Regenerate to refresh it.</div>
+</div>
+{% endif %}
+
+{% if content.role_fit_analysis %}
+<div class="card">
+  <div class="card-title">Role fit</div>
+  <ul style="font-size:14px;line-height:1.8;padding-left:20px;">{% for item in content.role_fit_analysis %}<li>{{ item }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if content.resume_questions %}
+<div class="card">
+  <div class="card-title">Questions about your resume</div>
+  {% for q in content.resume_questions %}
+  <div style="margin-bottom:14px;">
+    <div style="font-size:14px;font-weight:600;">{{ q.question }}</div>
+    {% if q.focus_area %}<div style="color:var(--text-muted);font-size:12px;">Tests: {{ q.focus_area }}</div>{% endif %}
+    {% if q.suggested_answer_points %}<ul style="font-size:13px;line-height:1.7;padding-left:20px;margin-top:4px;">{% for p in q.suggested_answer_points %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if content.project_follow_ups %}
+<div class="card">
+  <div class="card-title">Project and experience follow-ups</div>
+  {% for q in content.project_follow_ups %}
+  <div style="margin-bottom:14px;">
+    <div style="font-size:14px;font-weight:600;">{{ q.question }}</div>
+    {% if q.focus_area %}<div style="color:var(--text-muted);font-size:12px;">Tests: {{ q.focus_area }}</div>{% endif %}
+    {% if q.suggested_answer_points %}<ul style="font-size:13px;line-height:1.7;padding-left:20px;margin-top:4px;">{% for p in q.suggested_answer_points %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if content.skill_gaps %}
+<div class="card">
+  <div class="card-title">Gaps to prepare for</div>
+  <div style="color:var(--text-muted);font-size:12px;margin-bottom:8px;">Not skills you have. Prepare to speak to these honestly.</div>
+  {% for gap in content.skill_gaps %}
+  <div style="margin-bottom:12px;font-size:13px;line-height:1.6;">
+    <div style="font-size:14px;font-weight:600;color:var(--warning);">{{ gap.skill }}</div>
+    {% if gap.why_it_matters %}<div>{{ gap.why_it_matters }}</div>{% endif %}
+    {% if gap.preparation_suggestion %}<div style="color:var(--text-muted);">Prepare: {{ gap.preparation_suggestion }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if content.talking_points %}
+<div class="card">
+  <div class="card-title">Talking points</div>
+  <ul style="font-size:14px;line-height:1.8;padding-left:20px;">{% for item in content.talking_points %}<li>{{ item }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div style="color:var(--text-muted);font-size:11px;">Generated with {{ prep.model_used }}, {{ prep.updated_at|date:"M j, Y H:i" }}. Review it against your own experience; it can be wrong.</div>
+{% endif %}
+{% endblock %}

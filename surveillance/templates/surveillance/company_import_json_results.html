@@ -1,0 +1,59 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Import Results — QuickResume{% endblock %}
+{% block page_title %}Import Results{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Companies</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128229;</span> JSON Import Results ({{ mode|title }} mode)</div>
+
+  <div class="stats-grid" style="margin-bottom:20px;">
+    <div class="stat-card">
+      <div class="stat-label">New Companies</div>
+      <div class="stat-value">{{ stats.created }}</div>
+    </div>
+    {% if mode == 'override' %}
+    <div class="stat-card">
+      <div class="stat-label">Updated</div>
+      <div class="stat-value">{{ stats.updated }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+    {{ stats.skipped_blank }} blank row(s) skipped &middot;
+    {{ stats.skipped_existing }} already-existing compan{{ stats.skipped_existing|pluralize:"y,ies" }} left untouched &middot;
+    {{ stats.skipped_locked }} locked compan{{ stats.skipped_locked|pluralize:"y,ies" }} left untouched &middot;
+    {{ stats.errors|length }} error(s).
+  </p>
+
+  {% if stats.errors %}
+  <div class="section-title">Errors</div>
+  <div class="table-wrap" style="margin-bottom:20px;">
+    <table>
+      <thead>
+        <tr><th>Row</th><th>Company</th><th>Error</th></tr>
+      </thead>
+      <tbody>
+        {% for row_num, name, message in stats.errors %}
+        <tr>
+          <td>{{ row_num }}</td>
+          <td>{{ name }}</td>
+          <td style="color:var(--danger);">{{ message }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{% url 'surveillance_company_list' %}" class="btn btn-primary">View Companies</a>
+    <a href="{% url 'surveillance_company_import_json' %}" class="btn btn-secondary">Import Another File</a>
+  </div>
+</div>
+{% endblock %}

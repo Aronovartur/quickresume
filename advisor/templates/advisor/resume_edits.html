@@ -1,0 +1,67 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Resume edits — QuickResume{% endblock %}
+{% block page_title %}Resume edits{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'advisor_session_list' %}" class="btn btn-secondary btn-sm">&larr; Advisor</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">Waiting for your review <span class="badge badge-gray" style="margin-left:8px;">{{ pending|length }}</span></div>
+  <p class="form-help" style="margin-bottom:14px;">
+    The Advisor or a connected agent can suggest changes to a master resume, but nothing changes until you approve it here.
+    Check each change against the facts: an assistant can word things badly or get details wrong.
+  </p>
+  {% for p in pending %}
+  <div style="border:1px solid var(--border, #ddd);border-radius:8px;padding:12px;margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+      <strong>{{ p.master_resume.name }}</strong>
+      <span style="color:var(--text-muted);font-size:13px;">{{ p.source }} &middot; {{ p.created_at|date:"M j, H:i" }}</span>
+    </div>
+    {% if p.rationale %}<p style="margin:6px 0;">{{ p.rationale }}</p>{% endif %}
+    {% for edit in p.edits %}
+    <div style="margin:8px 0;">
+      <div style="white-space:pre-wrap;background:rgba(220,60,60,.10);padding:6px 8px;border-radius:4px;"><span style="color:var(--text-muted);">&minus;</span> {{ edit.find }}</div>
+      <div style="white-space:pre-wrap;background:rgba(60,170,100,.12);padding:6px 8px;border-radius:4px;margin-top:2px;"><span style="color:var(--text-muted);">+</span> {{ edit.replace }}</div>
+    </div>
+    {% endfor %}
+    {% if not p.check.applies %}
+      <p class="form-help" style="color:var(--danger, #c0392b);">No longer applies: {{ p.check.problem }}</p>
+    {% endif %}
+    <div style="display:flex;gap:8px;">
+      {% if p.check.applies %}
+      <form method="post" action="{% url 'advisor_resume_edit_decide' p.pk 'approve' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-sm">Apply to resume</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'advisor_resume_edit_decide' p.pk 'reject' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">Reject</button></form>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty-state"><h3>Nothing to review</h3>
+    <p>Ask the Advisor to improve a bullet, or connect an agent with the resume scope.</p></div>
+  {% endfor %}
+</div>
+
+{% if history %}
+<div class="card">
+  <div class="card-title">History</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Resume</th><th>From</th><th>Edits</th><th>Status</th><th>Decided</th><th></th></tr></thead>
+    <tbody>
+    {% for p in history %}
+      <tr>
+        <td>{{ p.master_resume.name }}</td><td>{{ p.source }}</td><td>{{ p.edits|length }}</td>
+        <td>{{ p.get_status_display }}</td><td>{{ p.decided_at|date:"M j, H:i"|default:"—" }}</td>
+        <td>{% if p.status == 'applied' %}
+          <form method="post" action="{% url 'advisor_resume_edit_decide' p.pk 'undo' %}" style="display:inline;">{% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-sm">Undo</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

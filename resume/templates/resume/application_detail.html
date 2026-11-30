@@ -1,0 +1,595 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}{{ application.job_description.title }} — QuickResume{% endblock %}
+{% block page_title %}Application{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'screening_workspace' application.pk %}" class="btn btn-secondary btn-sm">Screening questions</a>
+  <button type="button" id="quick-submit" class="btn btn-primary btn-sm"
+          data-url="{% url 'application_quick_submit' application.pk %}"
+          title="Downloads the newest resume PDF, marks the application as applied, and opens the posting">Record submission</button>
+  <a href="{% url 'application_submit' application.pk %}" class="btn btn-secondary btn-sm" title="Choose documents and date manually">Advanced</a>
+  <a href="{% url 'application_board' %}" class="btn btn-secondary btn-sm">&larr; Back to Board</a>
+  {% with latest=resumes.first %}{% if latest %}
+  <a href="{% url 'tailored_resume_edit' latest.pk %}" class="btn btn-primary btn-sm" title="Edit the newest generated resume">&#9998; Edit Resume</a>
+  {% endif %}{% endwith %}
+  <a href="{% url 'job_description_edit' application.job_description.pk %}" class="btn btn-secondary btn-sm">&#9998; Edit Job Description</a>
+  <form method="post" action="{% url 'advisor_session_new' %}" style="display:inline;">
+    {% csrf_token %}
+    <input type="hidden" name="application_id" value="{{ application.pk }}">
+    <button type="submit" class="btn btn-primary btn-sm">&#128172; Ask Advisor</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<style>
+  .app-grid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:24px; align-items:start; }
+  .app-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--border); }
+  .app-tab {
+    background:transparent; border:none; border-bottom:2px solid transparent; color:var(--text-muted);
+    font-size:14px; font-weight:500; padding:8px 14px; cursor:pointer; margin-bottom:-1px;
+  }
+  .app-tab:hover { color:var(--text); }
+  .app-tab.active { color:var(--text); border-bottom-color:var(--accent, #38bdf8); }
+  .app-tab-count { background:var(--bg-hover); color:var(--text-muted); border-radius:10px; font-size:11px; padding:1px 7px; margin-left:4px; }
+  .app-tab-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#f6a623; margin-left:6px; }
+  .app-tabpanel[hidden] { display:none; }
+  @media (max-width: 900px) { .app-grid { grid-template-columns:minmax(0,1fr); } }
+</style>
+<div class="app-grid">
+
+  <!-- Main -->
+  <div>
+    <div class="app-tabs" role="tablist" aria-label="Application sections">
+      <button type="button" class="app-tab" role="tab" id="tabbtn-overview" data-tab="overview">Overview</button>
+      <button type="button" class="app-tab" role="tab" id="tabbtn-resume" data-tab="resume">Resume{% if resumes %} <span class="app-tab-count">{{ resumes|length }}</span>{% endif %}</button>
+      {% if followup_enabled or followup %}<button type="button" class="app-tab" role="tab" id="tabbtn-followup" data-tab="followup">Follow-up{% if followup_due %} <span class="app-tab-dot" title="Follow-up is due"></span>{% endif %}</button>{% endif %}
+      <button type="button" class="app-tab" role="tab" id="tabbtn-activity" data-tab="activity">Activity{% if log_entries %} <span class="app-tab-count">{{ log_entries|length }}</span>{% endif %}</button>
+      <button type="button" class="app-tab" role="tab" id="tabbtn-interviews" data-tab="interviews">Interviews{% if application.interview_recordings.count %} <span class="app-tab-count">{{ application.interview_recordings.count }}</span>{% endif %}</button>
+    </div>
+
+    <div class="app-tabpanel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
+    <!-- Job Description -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128203;</span> {{ application.job_description.title }}</span>
+        <span class="badge" style="background:{{ application.stage_color }}22;color:{{ application.stage_color }};border:1px solid {{ application.stage_color }}44;">
+          {{ application.get_stage_display }}
+        </span>
+      </div>
+      {% if application.job_description.company %}
+      <div style="color:var(--text-muted);font-size:14px;margin-bottom:10px;">{{ application.job_description.company }}</div>
+      {% endif %}
+      {% if application.job_description.url %}
+      <div style="margin-bottom:12px;"><a href="{{ application.job_description.url }}" target="_blank" style="font-size:13px;">View original posting &#8599;</a></div>
+      {% endif %}
+      <details>
+        <summary style="cursor:pointer;font-size:13px;color:var(--text-muted);padding:6px 0;">&#9656; Full job description text</summary>
+        <div class="jd-body" style="margin-top:8px;padding:12px;background:var(--bg);border-radius:6px;font-size:13px;">{{ application.job_description.content|render_jd }}</div>
+        <style>
+          .jd-body { line-height:1.65; overflow-wrap:anywhere; }
+          .jd-body p { margin:0 0 10px; } .jd-body ul, .jd-body ol { margin:0 0 10px; padding-left:20px; }
+          .jd-body h2, .jd-body h3, .jd-body h4, .jd-body h5 { margin:14px 0 6px; font-size:14px; }
+        </style>
+      </details>
+      <div style="margin-top:12px;">
+        <a href="{% url 'fit_analysis' application.job_description.pk %}" class="btn btn-secondary btn-sm">
+          &#127919;
+          {% if fit_analysis %}Fit Analysis — {{ fit_analysis.score }}/100{% else %}View Fit Analysis{% endif %}
+        </a>
+      </div>
+    </div>
+
+    <!-- Post mortem: auto-runs when the application is moved to Rejected -->
+    {% if post_mortem or application.stage == 'rejected' and postmortem_enabled %}
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128300;</span> Rejection Post Mortem</span>
+        {% if post_mortem %}
+          {% if post_mortem.status == 'completed' %}
+          <span class="badge badge-green">Completed</span>
+          {% elif post_mortem.status == 'failed' %}
+          <span class="badge badge-red">Failed</span>
+          {% elif post_mortem.status == 'generating' %}
+          <span class="badge badge-blue">Generating</span>
+          {% else %}
+          <span class="badge badge-yellow">Queued</span>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      {% if not post_mortem %}
+      <p style="color:var(--text-muted);font-size:14px;">
+        No post mortem yet — it runs automatically when an application is moved to Rejected.
+        This one was rejected before that existed, so run it manually:
+      </p>
+      {% elif post_mortem.status == 'queued' or post_mortem.status == 'generating' %}
+      <div class="alert alert-info">
+        &#8987; Analyzing this rejection in the background — refresh this page in a bit.
+      </div>
+      {% elif post_mortem.status == 'failed' %}
+      <div class="alert alert-error">{{ post_mortem.error }}</div>
+      {% else %}
+
+      {% if post_mortem.summary %}
+      <p style="font-size:14px;white-space:pre-wrap;margin-top:0;">{{ post_mortem.summary }}</p>
+      {% endif %}
+
+      {% if post_mortem.lessons_learned %}
+      <div style="margin-top:12px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px;">&#128161; Lessons learned</div>
+        <div style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ post_mortem.lessons_learned }}</div>
+      </div>
+      {% endif %}
+
+      {% if post_mortem.action_items %}
+      <div style="margin-top:12px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px;">&#9989; Actions for future applications</div>
+        <div style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ post_mortem.action_items }}</div>
+      </div>
+      {% endif %}
+
+      {% if post_mortem.prompt_suggestions %}
+      <div style="margin-top:12px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px;">&#128295; Tailoring-prompt improvements</div>
+        <div style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ post_mortem.prompt_suggestions }}</div>
+        <div class="form-help" style="margin-top:6px;">Apply these on the <a href="{% url 'prompt_list' %}">Prompts</a> page.</div>
+      </div>
+      {% endif %}
+
+      <div style="color:var(--text-muted);font-size:12px;margin-top:12px;">
+        {{ post_mortem.created_at|date:"M j, Y g:i A" }} &middot; <code>{{ post_mortem.model_id|default:"—" }}</code>
+      </div>
+      {% endif %}
+
+      {% if postmortem_enabled and not post_mortem or postmortem_enabled and post_mortem.status == 'completed' or postmortem_enabled and post_mortem.status == 'failed' %}
+      <form method="post" action="{% url 'analysis_post_mortem_run' application.pk %}" style="margin-top:12px;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">
+          {% if post_mortem %}&#8635; Re-run Post Mortem{% else %}&#128300; Run Post Mortem{% endif %}
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Data deletion request: a ready-to-send email for rejected applications -->
+    {% if deletion_request %}
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128274;</span> Request Data Deletion</span>
+        {% if deletion_sent %}<span class="badge badge-green">Sent {{ deletion_sent.created_at|date:"M j" }}</span>{% endif %}
+      </div>
+      <p style="color:var(--text-muted);font-size:14px;margin-top:0;">
+        A polite request that {{ application.job_description.company|default:"the company" }} delete your application data. The wording is fixed. Recipients are guessed from the company's domain and none are verified, so check them (the company's privacy page lists the real one) and edit before sending. Wrong guesses just bounce.
+      </p>
+      <div style="margin:6px 0;"><strong>Subject:</strong> <span id="del-subject">{{ deletion_request.subject }}</span></div>
+      <div id="del-body" style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ deletion_request.body }}</div>
+
+      {% if deletion_sent %}
+      <div style="color:var(--text-muted);font-size:13px;margin-top:12px;">{{ deletion_sent.content }}</div>
+      {% else %}
+      <form method="post" action="{% url 'analysis_deletion_request_send' application.pk 'request' %}" style="margin-top:12px;"
+            onsubmit="if(!confirm('Send this email from your Gmail account to ' + this.to.value + (this.cc.value ? ' (cc ' + this.cc.value + ')' : '') + '?')) return false; this.querySelector('button').disabled = true;">
+        {% csrf_token %}
+        <label style="display:block;font-size:13px;font-weight:600;">To
+          <input type="text" name="to" value="{{ deletion_request.recipient }}" placeholder="privacy@company.com" style="width:100%;padding:6px 8px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--bg);color:inherit;font-weight:400;">
+        </label>
+        <label style="display:block;font-size:13px;font-weight:600;margin-top:8px;">Cc
+          <input type="text" name="cc" value="{{ deletion_request.cc_text }}" placeholder="careers@company.com" style="width:100%;padding:6px 8px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--bg);color:inherit;font-weight:400;">
+        </label>
+        <div style="color:var(--text-muted);font-size:12px;margin:4px 0 10px;">Separate addresses with commas. Up to 6 in total.{% if not deletion_request.recipient %} No company domain is stored for this job, so type the address.{% endif %}</div>
+        {% if gmail_can_send %}
+        <button type="submit" class="btn btn-primary btn-sm">&#9993; Send with Gmail</button>
+        {% else %}
+        <span style="color:var(--text-muted);font-size:13px;">Connect Gmail in <a href="{% url 'settings' %}">Settings</a> to send from here, or use Open in mail app.</span>
+        {% endif %}
+      </form>
+      {% endif %}
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+        <a class="btn btn-secondary btn-sm" href="mailto:{{ deletion_request.recipient|urlencode }}?cc={{ deletion_request.cc_text|urlencode }}&subject={{ deletion_request.subject|urlencode }}&body={{ deletion_request.body|urlencode }}">Open in mail app</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('del-body').innerText)">Copy body</button>
+        {% if not deletion_sent %}
+        <form method="post" action="{% url 'analysis_deletion_request_sent' application.pk %}">{% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-sm">&#9989; Mark sent</button></form>
+        {% endif %}
+      </div>
+
+      {% if deletion_sent and not deletion_reminder and not deletion_reminder_sent %}
+      <div style="color:var(--text-muted);font-size:13px;margin-top:14px;">
+        No reply yet? A firmer reminder will appear here on {{ deletion_reminder_on|date:"M j, Y" }}.
+      </div>
+      {% elif deletion_reminder %}
+      <div style="border-top:1px solid var(--border, #ddd);margin-top:16px;padding-top:14px;">
+        <div class="card-title" style="margin-bottom:6px;justify-content:space-between;">
+          <span>&#9200; Reminder: no reply after 30 days</span>
+          {% if deletion_reminder_sent %}<span class="badge badge-green">Sent {{ deletion_reminder_sent.created_at|date:"M j" }}</span>{% endif %}
+        </div>
+        <p style="color:var(--text-muted);font-size:14px;margin-top:0;">
+          Send this if they have not confirmed. It mentions the Office of the Privacy Commissioner of Canada as a next step, so only send it if you are comfortable with that.
+        </p>
+        <div style="margin:6px 0;"><strong>Subject:</strong> <span>{{ deletion_reminder.subject }}</span></div>
+        <div id="del-reminder-body" style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ deletion_reminder.body }}</div>
+
+        {% if deletion_reminder_sent %}
+        <div style="color:var(--text-muted);font-size:13px;margin-top:12px;">{{ deletion_reminder_sent.content }}</div>
+        {% else %}
+        <form method="post" action="{% url 'analysis_deletion_request_send' application.pk 'reminder' %}" style="margin-top:12px;"
+              onsubmit="if(!confirm('Send this reminder from your Gmail account to ' + this.to.value + (this.cc.value ? ' (cc ' + this.cc.value + ')' : '') + '?')) return false; this.querySelector('button').disabled = true;">
+          {% csrf_token %}
+          <label style="display:block;font-size:13px;font-weight:600;">To
+            <input type="text" name="to" value="{{ deletion_request.recipient }}" style="width:100%;padding:6px 8px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--bg);color:inherit;font-weight:400;">
+          </label>
+          <label style="display:block;font-size:13px;font-weight:600;margin-top:8px;">Cc
+            <input type="text" name="cc" value="{{ deletion_request.cc_text }}" style="width:100%;padding:6px 8px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--bg);color:inherit;font-weight:400;margin-bottom:10px;">
+          </label>
+          {% if gmail_can_send %}
+          <button type="submit" class="btn btn-primary btn-sm">&#9993; Send reminder with Gmail</button>
+          {% else %}
+          <span style="color:var(--text-muted);font-size:13px;">Connect Gmail in <a href="{% url 'settings' %}">Settings</a> to send from here.</span>
+          {% endif %}
+        </form>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <a class="btn btn-secondary btn-sm" href="mailto:{{ deletion_request.recipient|urlencode }}?cc={{ deletion_request.cc_text|urlencode }}&subject={{ deletion_reminder.subject|urlencode }}&body={{ deletion_reminder.body|urlencode }}">Open in mail app</a>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('del-reminder-body').innerText)">Copy body</button>
+          <form method="post" action="{% url 'analysis_deletion_request_sent' application.pk %}">{% csrf_token %}
+            <input type="hidden" name="kind" value="reminder">
+            <button type="submit" class="btn btn-secondary btn-sm">&#9989; Mark sent</button></form>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    </div>
+
+    <div class="app-tabpanel" id="tab-resume" role="tabpanel" aria-labelledby="tabbtn-resume" hidden>
+    <!-- Generated Resumes -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9997;</span> Generated Resumes</div>
+      {% if resumes %}
+      {% for resume in resumes %}
+      <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="badge badge-purple" style="font-size:11px;">{{ resume.model_used }}</span>
+            <span style="font-size:13px;">{{ resume.cost_usd|format_cost }}</span>
+            <span style="color:var(--text-muted);font-size:13px;">{{ resume.created_at|date:"M j, Y g:i A" }}</span>
+            {% if resume.revision_number > 1 %}<span class="badge" style="font-size:11px;">rev {{ resume.revision_number }}</span>{% endif %}
+            {% if resume.ats_score is not None %}<span class="badge" style="font-size:11px;" title="PDF parse check">Parse check {{ resume.ats_score }}</span>{% endif %}
+            {% if resume.qa_status %}<span class="badge" style="font-size:11px;">QA: {{ resume.get_qa_status_display }}</span>{% endif %}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            {% if resume.pdf_file and not resume.pdf_is_stale %}
+            <a href="{% url 'download_pdf' resume.pk %}" class="btn btn-success btn-sm">&#8595; Download PDF</a>
+            {% elif resume.pdf_is_stale %}
+            <span class="form-help" title="Open the resume to regenerate the PDF">PDF out of date</span>
+            {% endif %}
+            <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">View</a>
+            <a href="{% url 'tailored_resume_edit' resume.pk %}" class="btn btn-primary btn-sm">&#9998; Edit</a>
+            <a href="{% url 'tailoring_editor' resume.pk %}" class="btn btn-secondary btn-sm">Sections</a>
+            <a href="{% url 'resume_designer' resume.pk %}" class="btn btn-secondary btn-sm">&#127912; Templates</a>
+          </div>
+        </div>
+        {% if resume.assessment %}
+        <div style="margin-top:12px;padding:12px;background:var(--bg);border-radius:6px;">
+          <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">&#128270; Fit assessment{% if resume.revision_number > 1 %} (original draft){% endif %}</div>
+          <div style="white-space:pre-wrap;font-size:13px;line-height:1.7;max-height:220px;overflow:auto;">{{ resume.assessment }}</div>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% else %}
+      <p style="color:var(--text-muted);font-size:14px;">No resumes generated for this application yet.</p>
+      {% endif %}
+      <div style="margin-top:12px;">
+        <a href="{% url 'generate_resume' %}?jd={{ application.job_description.pk }}" class="btn btn-primary btn-sm">&#10024; Generate a Resume</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Confirmed submissions</div>
+      {% for submission in submissions %}
+      <div style="margin-bottom:16px;">
+        <strong>{{ submission.submitted_on|date:"M j, Y" }}</strong> — {{ submission.destination }}
+        <div class="form-help">Recorded {{ submission.created_at|date:"M j, Y g:i A" }}. Later draft edits do not alter this record.</div>
+        {% if submission.resume_pdf %}<a class="btn btn-secondary btn-sm" href="{% url 'submission_download' submission.pk 'resume' %}">Submitted resume PDF</a>{% endif %}
+        {% if submission.cover_letter_pdf %}<a class="btn btn-secondary btn-sm" href="{% url 'submission_download' submission.pk 'cover_letter' %}">Submitted cover letter PDF</a>{% endif %}
+        {% if submission.snapshot.resume %}
+        <details><summary>Recorded resume text</summary><div style="white-space:pre-wrap;">{{ submission.snapshot.resume.content }}</div></details>
+        {% else %}<p class="form-help">Resume version not recorded.</p>{% endif %}
+        {% if submission.snapshot.cover_letter %}
+        <details><summary>Recorded cover letter text</summary><div style="white-space:pre-wrap;">{{ submission.snapshot.cover_letter.content }}</div></details>
+        {% endif %}
+      </div>
+      {% empty %}<p class="form-help">No confirmed submission recorded. A board stage or a downloaded PDF does not establish which documents were sent.</p>{% endfor %}
+    </div>
+
+    </div>
+
+    {% if followup_enabled or followup %}
+    <div class="app-tabpanel" id="tab-followup" role="tabpanel" aria-labelledby="tabbtn-followup" hidden>
+    <!-- Follow-up email: drafted automatically when the application is moved to Applied -->
+    {% if followup or followup_enabled %}
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128140;</span> Follow-up Email</span>
+        {% if followup %}
+          {% if followup.status == 'completed' %}
+            {% if followup.sent_at %}<span class="badge badge-green">Sent {{ followup.sent_at|date:"M j" }}</span>
+            {% elif followup_due %}<span class="badge badge-yellow">Due now</span>
+            {% else %}<span class="badge badge-blue">Send after {{ followup.send_after|date:"M j" }}</span>{% endif %}
+          {% elif followup.status == 'failed' %}<span class="badge badge-red">Failed</span>
+          {% elif followup.status == 'generating' %}<span class="badge badge-blue">Generating</span>
+          {% else %}<span class="badge badge-yellow">Queued</span>{% endif %}
+        {% endif %}
+      </div>
+
+      {% if not followup %}
+      <p style="color:var(--text-muted);font-size:14px;">No draft yet. Generating one researches the company for a likely recruiter and writes a short follow-up.</p>
+      {% elif followup.status == 'queued' or followup.status == 'generating' %}
+      <div class="alert alert-info">&#8987; Researching the company and drafting. Refresh in a bit.</div>
+      {% elif followup.status == 'failed' %}
+      <div class="alert alert-error">{{ followup.error }}</div>
+      {% else %}
+      <div style="font-size:14px;margin-bottom:10px;">
+        {% if followup.recipient_name %}
+        <div><strong>To:</strong> {{ followup.recipient_name }}{% if followup.recipient_title %}, {{ followup.recipient_title }}{% endif %}
+          {% if followup.recipient_email %}&lt;<code id="fu-to">{{ followup.recipient_email }}</code>&gt;{% endif %}</div>
+        <div class="form-help" style="margin-top:4px;">
+          {{ followup.get_confidence_display }}. The address is a guess, not a verified mailbox. Check the
+          <a href="{{ followup.recipient_source_url }}" target="_blank" rel="noopener">source</a> before sending.
+        </div>
+        {% else %}
+        <div style="color:var(--text-muted);">No recipient found. Add a Brave Search key in Settings to enable research, or address it yourself.</div>
+        {% endif %}
+        <div style="margin-top:6px;"><strong>Subject:</strong> <span id="fu-subject">{{ followup.subject }}</span></div>
+      </div>
+      <div id="fu-body" style="font-size:14px;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:6px;">{{ followup.body }}</div>
+      {% if followup.sources %}
+      <details style="margin-top:8px;font-size:12px;color:var(--text-muted);">
+        <summary>Research sources</summary>
+        <div style="white-space:pre-wrap;word-break:break-all;">{{ followup.sources }}</div>
+      </details>
+      {% endif %}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+        <a class="btn btn-primary btn-sm" href="mailto:{{ followup.recipient_email|urlencode }}?subject={{ followup.subject|urlencode }}&body={{ followup.body|urlencode }}">&#9993; Open in mail app</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('fu-body').innerText)">Copy body</button>
+        {% if not followup.sent_at %}
+        <form method="post" action="{% url 'analysis_followup_sent' followup.pk %}">{% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-sm">&#9989; Mark sent</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'analysis_followup_dismiss' followup.pk %}">{% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-sm">Dismiss</button></form>
+      </div>
+      <div style="color:var(--text-muted);font-size:12px;margin-top:10px;">
+        {{ followup.created_at|date:"M j, Y g:i A" }} &middot; <code>{{ followup.model_id|default:"—" }}</code>
+      </div>
+      {% endif %}
+
+      {% if followup_enabled and not followup or followup_enabled and followup.status == 'completed' or followup_enabled and followup.status == 'failed' %}
+      <form method="post" action="{% url 'analysis_followup_run' application.pk %}" style="margin-top:12px;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">{% if followup %}&#8635; Regenerate{% else %}&#128140; Draft follow-up{% endif %}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    </div>
+
+    {% endif %}
+    <div class="app-tabpanel" id="tab-activity" role="tabpanel" aria-labelledby="tabbtn-activity" hidden>
+    <!-- Log -->
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#128221;</span> Log</div>
+
+      <form method="post" action="{% url 'application_log_add' application.pk %}" style="margin-bottom:20px;">
+        {% csrf_token %}
+        {{ log_form.content }}
+        <div style="margin-top:8px;text-align:right;">
+          <button type="submit" class="btn btn-primary btn-sm">&#43; Add Entry</button>
+        </div>
+      </form>
+
+      {% if log_entries %}
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        {% for entry in log_entries %}
+        <div style="border-left:3px solid var(--border);padding:4px 0 4px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;">
+            <p style="white-space:pre-wrap;font-size:14px;margin:0;">{{ entry.content }}</p>
+            <form method="post" action="{% url 'application_log_delete' entry.pk %}" style="flex-shrink:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete this log entry?')">&#10005;</button>
+            </form>
+          </div>
+          <div style="color:var(--text-muted);font-size:12px;margin-top:4px;">{{ entry.created_at|date:"M j, Y g:i A" }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="color:var(--text-muted);font-size:14px;">No log entries yet — add notes, calls, follow-ups as they happen.</p>
+      {% endif %}
+    </div>
+    <div class="card">
+      <div class="card-title">Stage history</div>
+      {% for event in events %}
+      <div style="border-left:3px solid var(--border);padding:8px 12px;margin-bottom:8px;">
+        {% if event.source == 'baseline' %}History begins at {{ event.get_to_stage_display }}
+        {% else %}{{ event.get_from_stage_display }} → {{ event.get_to_stage_display }}{% endif %}
+        <div class="form-help">{{ event.created_at|date:"M j, Y g:i A" }} · {{ event.get_source_display }}{% if event.actor %} · {{ event.actor }}{% endif %}</div>
+        {% if event.reason %}<div style="white-space:pre-wrap;">{{ event.reason }}</div>{% endif %}
+      </div>
+      {% empty %}<p class="form-help">No stage changes recorded yet. Earlier transitions are unknown.</p>{% endfor %}
+    </div>
+
+    </div>
+
+    <div class="app-tabpanel" id="tab-interviews" role="tabpanel" aria-labelledby="tabbtn-interviews" hidden>
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#127908;</span> Interviews</span>
+        <a href="{% url 'interview_record' %}?application={{ application.pk }}" class="btn btn-secondary btn-sm">&#9679; Record</a>
+      </div>
+      {% for rec in application.interview_recordings.all %}
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:14px;">
+        <a href="{% url 'interview_detail' rec.pk %}">{{ rec.title }}</a>
+        <span class="form-help">{{ rec.created_at|date:"M j, Y" }} · {{ rec.get_status_display }}</span>
+      </div>
+      {% empty %}<p class="form-help">No recorded interviews for this application yet.</p>{% endfor %}
+    </div>
+
+    </div>
+
+  </div>
+
+  <!-- Sidebar -->
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="title-icon">&#9889;</span> Status</div>
+      <div style="font-size:14px;line-height:2;">
+        <div><span style="color:var(--text-muted);">Stage:</span> <strong>{{ application.get_stage_display }}</strong></div>
+        <div><span style="color:var(--text-muted);">Since:</span> {{ application.stage_changed_at|date:"M j, Y g:i A" }}</div>
+        <div><span style="color:var(--text-muted);">Added:</span> {{ application.created_at|date:"M j, Y" }}</div>
+      </div>
+      <form method="post" action="{% url 'application_move_stage' application.pk %}" style="margin-top:12px;">
+        {% csrf_token %}<input type="hidden" name="return_to_detail" value="1">
+        <label for="application-stage">Change stage</label>
+        <select id="application-stage" name="stage" class="form-control">
+          {% for value, label in stage_choices %}<option value="{{ value }}" {% if value == application.stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-secondary btn-sm" type="submit" style="margin-top:8px;">Update stage</button>
+      </form>
+      <p class="form-help">Stage changes stay in history, including corrections. Use “Record submission” to preserve the documents you sent.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><span class="title-icon">&#128196;</span> Master Resume</span>
+        {% if application.generation_status %}
+        <span class="badge" style="background:{{ application.generation_status_color }}22;color:{{ application.generation_status_color }};border:1px solid {{ application.generation_status_color }}44;">
+          {{ application.get_generation_status_display }}
+        </span>
+        {% endif %}
+      </div>
+      <p class="form-help" style="margin-top:0;">
+        Assigning a master resume automatically queues generation for this application —
+        newest assignment goes first.
+      </p>
+      <form method="post" action="{% url 'application_set_master_resume' application.pk %}">
+        {% csrf_token %}
+        <select name="master_resume" class="form-control" onchange="this.form.submit()">
+          <option value="">— None —</option>
+          {% for mr in master_resumes %}
+          <option value="{{ mr.pk }}" {% if application.master_resume_id == mr.pk %}selected{% endif %}>{{ mr }}</option>
+          {% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px;">Set</button></noscript>
+      </form>
+      <form method="post" action="{% url 'application_set_manual_tailoring' application.pk %}" style="margin-top:12px;">
+        {% csrf_token %}<input type="hidden" name="return_to_detail" value="1">
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;">
+          <input type="checkbox" name="manually_tailored" value="1" {% if application.manually_tailored %}checked{% endif %} onchange="this.form.submit()">
+          Mostly manually tailored
+        </label>
+        <p class="form-help" style="margin-bottom:0;">Tick if you spent more time tailoring this by hand than relying on the generated resume. Used to compare outcomes in the Flow view.</p>
+        <noscript><button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px;">Save</button></noscript>
+      </form>
+      <p class="form-help"><a href="{% url 'generation_checkpoints' %}?application={{ application.pk }}">Review saved generation results before retrying</a></p>
+      {% if application.generation_error %}
+      <div style="margin-top:10px;font-size:12px;color:#e05260;">{{ application.generation_error }}</div>
+      {% endif %}
+      {% if application.generation_attempts %}<p class="form-help">Generation attempts: {{ application.generation_attempts }}</p>{% endif %}
+      {% if application.generation_status == 'generating' and application.generation_worker.heartbeat_at %}
+      <p class="form-help">Worker last checked in {{ application.generation_worker.heartbeat_at|timesince }} ago.</p>
+      {% endif %}
+      {% if application.generation_status == 'failed' or application.generation_status == 'cancelled' %}
+      <p class="form-help">Review existing resumes before retrying. A request interrupted after being sent may already have been charged; retrying may incur another charge.</p>
+      <form method="post" action="{% url 'application_generation_retry' application.pk %}">
+        {% csrf_token %}<button class="btn btn-primary btn-sm" type="submit">Retry generation</button>
+      </form>
+      {% elif application.generation_status == 'queued' or application.generation_status == 'generating' %}
+      <form method="post" action="{% url 'application_generation_cancel' application.pk %}">
+        {% csrf_token %}<button class="btn btn-secondary btn-sm" type="submit">Cancel generation</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.app-tab'));
+  if (!tabs.length) return;
+  var key = 'application-tab-{{ application.pk }}';
+  function remembered() { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+  function remember(name) { try { sessionStorage.setItem(key, name); } catch (e) {} }
+  function show(name, focus) {
+    if (!document.getElementById('tab-' + name)) name = 'overview';
+    tabs.forEach(function (tab) {
+      var on = tab.dataset.tab === name;
+      tab.classList.toggle('active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+      document.getElementById('tab-' + tab.dataset.tab).hidden = !on;
+      if (on && focus) tab.focus();
+    });
+    remember(name);
+    if (history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { show(tab.dataset.tab); });
+    tab.addEventListener('keydown', function (event) {
+      var step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (step) { event.preventDefault(); show(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, true); }
+    });
+  });
+  show(location.hash.slice(1) || remembered() || 'overview');
+})();
+</script>
+<script>
+(function () {
+  var button = document.getElementById('quick-submit');
+  if (!button) return;
+  var csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+  button.addEventListener('click', function () {
+    // Open the tab inside the click so popup blockers allow it; point it at the posting afterwards.
+    var tab = window.open('', '_blank');
+    button.disabled = true;
+    fetch(button.dataset.url, {method: 'POST', headers: {'X-CSRFToken': csrf}})
+      .then(function (r) {
+        return r.json().then(function (d) { return {ok: r.ok, data: d}; }, function () {
+          throw new Error('The server returned an error page (HTTP ' + r.status + ') instead of a result. '
+            + (r.status === 403 ? 'Reload the page and try again.'
+              : r.status === 404 ? 'The running app may be out of date; rebuild it.'
+              : 'Check the server log for the traceback.'));
+        });
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.data.error || 'Could not record the submission.');
+        var link = document.createElement('a');
+        link.href = res.data.download_url;
+        link.download = '';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (tab && res.data.job_url) { tab.location = res.data.job_url; }
+        else if (tab) { tab.close(); }
+        setTimeout(function () { window.location.reload(); }, 800);
+      })
+      .catch(function (err) {
+        if (tab) tab.close();
+        button.disabled = false;
+        alert(err.message);
+      });
+  });
+})();
+</script>
+{% endblock %}

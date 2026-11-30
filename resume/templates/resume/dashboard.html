@@ -9,6 +9,21 @@
 {% endblock %}
 
 {% block content %}
+{% if onboarding.show_card %}
+<div class="card" style="margin-bottom:24px;">
+  <div class="card-title">{% if not onboarding.completed %}Welcome to QuickResume{% else %}Finish setting up{% endif %} · {{ onboarding.completed }} of {{ onboarding.total }} done</div>
+  <div style="height:8px;background:var(--border);border-radius:4px;margin:8px 0 16px;" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ onboarding.percent }}"><div style="height:8px;width:{{ onboarding.percent }}%;background:var(--accent);border-radius:4px;"></div></div>
+  {% with step=onboarding.next_step %}
+  <p><strong>Next: {{ step.title }}</strong></p>
+  <p class="form-help">{{ step.why }}</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{{ step.url }}">{{ step.action }}</a>
+    <a class="btn btn-secondary" href="{% url 'setup_health' %}">See all steps</a>
+    <form method="post" action="{% url 'setup_health' %}" style="display:inline;">{% csrf_token %}<button class="btn btn-secondary" name="action" value="dismiss">Hide this guide</button></form>
+  </div>
+  {% endwith %}
+</div>
+{% endif %}
 <!-- Stats Grid -->
 <div class="stats-grid">
   <div class="stat-card">
@@ -67,10 +82,10 @@
         <tr>
           <td>
             <a href="{% url 'tailored_resume_detail' resume.pk %}">
-              {{ resume.job_description.title|truncate_chars:40 }}
+              {{ resume.application.job_description.title|truncate_chars:40 }}
             </a>
           </td>
-          <td>{{ resume.job_description.company|default:"—" }}</td>
+          <td>{{ resume.application.job_description.company|default:"—" }}</td>
           <td>
             <span class="badge badge-purple" style="font-size:10px;">
               {{ resume.model_used|truncate_chars:30 }}

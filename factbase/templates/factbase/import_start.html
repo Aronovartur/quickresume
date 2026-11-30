@@ -1,0 +1,29 @@
+{% extends "resume/base.html" %}
+{% block title %}Import a master resume — QuickResume{% endblock %}
+{% block page_title %}Import a master resume{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">Choose a master resume</div>
+  {% if is_empty %}
+    <p>This seeds your fact base. Each work-experience bullet becomes an accomplishment; summary, skills, education,
+      certifications and projects become items.</p>
+  {% else %}
+    <p>Your fact base already has content, so this import <strong>merges</strong> work experience: a bullet that
+      matches an existing accomplishment (same numbers, similar wording) becomes that accomplishment's phrasing for this
+      master's role family; anything else is added as a new accomplishment. Other sections are not merged.</p>
+  {% endif %}
+  <p class="form-help">Nothing is saved until you review and apply the import. The master resume is only read, never changed.</p>
+  {% if masters %}
+  <form method="post">{% csrf_token %}
+    <div class="form-group">
+      <select name="master_resume" class="form-control">
+        {% for m in masters %}<option value="{{ m.pk }}">{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Prepare import</button>
+  </form>
+  {% else %}
+    <p>You have no active master resumes. <a href="{% url 'master_resume_list' %}">Add one first.</a></p>
+  {% endif %}
+</div>
+{% endblock %}

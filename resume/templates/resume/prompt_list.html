@@ -1,0 +1,93 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Prompts — QuickResume{% endblock %}
+{% block page_title %}Prompts{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#128274;</span> Master Prompt
+    <span style="font-size:13px;color:var(--text-muted);font-weight:400;margin-left:8px;">(built-in, read-only)</span>
+  </div>
+  <p style="color:var(--text-muted);font-size:14px;">
+    QuickResume's built-in resume-tailoring prompt. It always stays exactly as shipped — clone it
+    to create your own editable copy, tag the copy to a specific model, and it'll be used instead
+    of this one whenever that model generates a resume.
+  </p>
+  <textarea class="form-control monospace" rows="12" readonly
+    style="background:var(--bg);color:var(--text-muted);">{{ master_prompt }}</textarea>
+  <div style="margin-top:14px;">
+    <form method="post" action="{% url 'prompt_clone_master' %}" style="display:inline;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm">&#128203; Clone Master</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">
+    <span class="title-icon">&#128221;</span> Your Prompts
+    <span style="font-size:13px;color:var(--text-muted);font-weight:400;margin-left:8px;">({{ prompts|length }})</span>
+  </div>
+
+  {% if prompts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Target Model</th>
+          <th>Status</th>
+          <th>Updated</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prompt in prompts %}
+        <tr>
+          <td><strong>{{ prompt.name }}</strong></td>
+          <td>
+            {% if prompt.target_model %}
+              <code>{{ prompt.target_model }}</code>
+            {% else %}
+              <span style="color:var(--text-muted);font-size:12px;">Any model (default)</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if prompt.is_active %}
+              <span class="badge badge-green">Active</span>
+            {% else %}
+              <span class="badge badge-gray">Inactive</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ prompt.updated_at|date:"M j, Y" }}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a href="{% url 'prompt_edit' prompt.pk %}" class="btn btn-secondary btn-sm">Edit</a>
+              <form method="post" action="{% url 'prompt_clone' prompt.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm" title="Clone this prompt">&#128203; Clone</button>
+              </form>
+              <form method="post" action="{% url 'prompt_delete' prompt.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm"
+                  onclick="return confirm('Delete &quot;{{ prompt.name }}&quot;? This cannot be undone.')">&#10005; Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128221;</div>
+    <h3>No custom prompts yet</h3>
+    <p>Clone the master prompt above to start customizing it for a specific model.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

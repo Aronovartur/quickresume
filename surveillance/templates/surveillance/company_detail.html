@@ -1,0 +1,213 @@
+{% extends "resume/base.html" %}
+
+{% block title %}{{ company.name }} — QuickResume{% endblock %}
+{% block page_title %}{{ company.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; All Companies</a>
+  <a href="{% url 'surveillance_company_edit' company.pk %}" class="btn btn-secondary btn-sm">&#9998; Edit</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap;">
+    <div>
+      <h1 style="font-size:24px;margin-bottom:4px;">{{ company.name }}</h1>
+      <p style="color:var(--text-muted);">
+        {{ company.city|default:"—" }}{% if company.city and company.province %}, {% endif %}{{ company.province }}
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if not company.is_locked %}
+      <form method="post" action="{% url 'surveillance_company_enrich_now' company.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">&#129302; Enrich via Brave</button>
+      </form>
+      <form method="post" action="{% url 'surveillance_company_enrich_llm_now' company.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm" title="Ask your Search Model (billed to your OpenRouter key)">&#129504; Enrich via LLM</button>
+      </form>
+      {% if company.careers_url and company.scrape_instructions %}
+      <form method="post" action="{% url 'surveillance_company_scrape_now' company.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">&#128269; Scrape Now</button>
+      </form>
+      {% endif %}
+      {% endif %}
+      <form method="post" action="{% url 'surveillance_company_delete' company.pk %}" onsubmit="return confirm('Delete {{ company.name|escapejs }} and all of its scraped jobs? This cannot be undone.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm" style="color:var(--danger,#e05260);">&#128465; Delete</button>
+      </form>
+      <form method="post" action="{% url 'surveillance_company_lock_toggle' company.pk %}">
+        {% csrf_token %}
+        {% if company.is_locked %}
+          <button type="submit" class="btn btn-secondary btn-sm">&#128275; Unlock</button>
+        {% else %}
+          <button type="submit" class="btn btn-secondary btn-sm">&#128274; Lock</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:20px 0;">
+    {% if company.enrichment_status == 'enriched' %}
+      <span class="badge badge-green">Enriched</span>
+    {% elif company.enrichment_status == 'flagged' %}
+      <span class="badge badge-yellow">Flagged</span>
+    {% elif company.enrichment_status == 'manual_review' %}
+      <span class="badge badge-red">Manual Review</span>
+    {% else %}
+      <span class="badge badge-gray">Pending</span>
+    {% endif %}
+    {% if company.ats_type %}<span class="badge badge-blue">{{ company.ats_type }}</span>{% endif %}
+    {% if company.is_locked %}<span class="badge badge-red">&#128274; Locked</span>{% endif %}
+    <form method="post" action="{% url 'surveillance_company_set_status' company.pk %}" style="display:flex;gap:6px;align-items:center;margin-left:auto;">
+      {% csrf_token %}
+      <select name="enrichment_status" class="form-control" style="width:auto;padding:4px 8px;font-size:13px;">
+        <option value="pending" {% if company.enrichment_status == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="enriched" {% if company.enrichment_status == 'enriched' %}selected{% endif %}>Enriched</option>
+        <option value="flagged" {% if company.enrichment_status == 'flagged' %}selected{% endif %}>Flagged</option>
+        <option value="manual_review" {% if company.enrichment_status == 'manual_review' %}selected{% endif %}>Manual Review</option>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Set Status</button>
+    </form>
+  </div>
+
+  {% if company.is_locked %}
+  <p style="color:var(--text-muted);font-size:13px;margin:-8px 0 16px;">
+    Locked{% if company.locked_at %} on {{ company.locked_at|date:"M j, Y H:i" }}{% endif %} —
+    enrichment is blocked and its URL/ATS fields can't be changed until unlocked.
+  </p>
+  {% elif hint_domain %}
+  <p style="color:var(--text-muted);font-size:13px;margin:-8px 0 16px;">
+    Enrichment will be grounded to the domain <strong>{{ hint_domain }}</strong> — results for a
+    different company at that name will be discarded rather than saved.
+  </p>
+  {% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr>
+          <td style="color:var(--text-muted);width:200px;">Careers Page</td>
+          <td>
+            <form method="post" action="{% url 'surveillance_company_set_careers_url' company.pk %}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              {% csrf_token %}
+              <input type="text" name="careers_url" value="{{ company.careers_url }}" class="form-control"
+                     placeholder="Paste the careers page URL, e.g. https://acme.bamboohr.com/careers"
+                     style="flex:1;min-width:260px;" {% if company.is_locked %}disabled{% endif %}>
+              <button type="submit" class="btn btn-primary btn-sm" {% if company.is_locked %}disabled{% endif %}>Save &amp; Scrape</button>
+              {% if company.careers_url %}<a href="{{ company.careers_url }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open &nearr;</a>{% endif %}
+            </form>
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Website</td>
+          <td>
+            {% if company.website_url %}
+              <a href="{{ company.website_url }}" target="_blank" rel="noopener">{{ company.website_url }} &nearr;</a>
+            {% else %}
+              <span style="color:var(--text-muted);">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Jobs Scraped</td>
+          <td><a href="{% url 'surveillance_job_list' %}?company={{ company.pk }}" class="badge badge-purple">{{ total_job_count }}</a></td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Most Recent Scrape</td>
+          <td>{{ company.last_scraped_at|date:"M j, Y H:i"|default:"—" }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Most Recent Enrichment</td>
+          <td>{{ company.last_enriched_at|date:"M j, Y H:i"|default:"—" }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Consecutive Zero-Job Scrapes</td>
+          <td>{{ company.consecutive_zero_scrapes }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);">Enrichment Attempts</td>
+          <td>{{ company.enrichment_attempts }}</td>
+        </tr>
+        {% if company.description %}
+        <tr>
+          <td style="color:var(--text-muted);">Description</td>
+          <td>{{ company.description }}</td>
+        </tr>
+        {% endif %}
+        {% if company.scrape_instructions %}
+        <tr>
+          <td style="color:var(--text-muted);">Scrape Instructions</td>
+          <td style="white-space:pre-wrap;">{{ company.scrape_instructions }}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <div class="card-title"><span class="title-icon">&#128188;</span> Recent Jobs</div>
+  {% if jobs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Location</th>
+          <th>Source</th>
+          <th>Last Seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr>
+          <td><a href="{% url 'surveillance_job_detail' job.pk %}">{{ job.title }}</a></td>
+          <td>{{ job.location|default:"—" }}</td>
+          <td><span class="badge badge-blue">{{ job.get_source_display }}</span></td>
+          <td style="color:var(--text-muted);font-size:13px;">{{ job.last_seen_at|date:"M j, Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_job_count > jobs|length %}
+  <p style="margin-top:12px;">
+    <a href="{% url 'surveillance_job_list' %}?company={{ company.pk }}">View all {{ total_job_count }} jobs &rarr;</a>
+  </p>
+  {% endif %}
+  {% else %}
+  <p style="color:var(--text-muted);">No jobs scraped yet for this company.</p>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <div class="card-title"><span class="title-icon">&#128203;</span> Enrichment History</div>
+  {% if enrichment_logs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Change</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in enrichment_logs %}
+        <tr>
+          <td style="color:var(--text-muted);font-size:13px;white-space:nowrap;">{{ log.created_at|date:"M j, Y H:i" }}</td>
+          <td><span class="badge badge-gray">{{ log.old_status|default:"—" }}</span> &rarr; <span class="badge badge-gray">{{ log.new_status }}</span></td>
+          <td>{{ log.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color:var(--text-muted);">No enrichment activity recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

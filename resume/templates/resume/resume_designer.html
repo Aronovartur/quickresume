@@ -1,0 +1,260 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Templates &amp; Form Editor — QuickResume{% endblock %}
+{% block page_title %}Template &amp; form editor{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'tailored_resume_edit' resume.pk %}" class="btn btn-secondary btn-sm">Text editor</a>
+  <a href="{% url 'tailored_resume_detail' resume.pk %}" class="btn btn-secondary btn-sm">&larr; Back to Resume</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .rd { display: grid; grid-template-columns: minmax(340px, 480px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .rd { grid-template-columns: 1fr; } }
+  .rd-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  .rd-panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: 0 0 10px; }
+  .rd-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .rd-tpl { text-align: left; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: transparent; color: var(--text); cursor: pointer; }
+  .rd-tpl[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+  .rd-tpl b { display: block; font-size: 13px; }
+  .rd-tpl span { font-size: 11px; color: var(--text-muted); }
+  .rd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .rd-grid label, .rd-field label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 2px; }
+  .rd-grid input[type=range] { width: 100%; }
+  .rd-grid select, .rd input[type=text], .rd textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .rd textarea { resize: vertical; min-height: 34px; }
+  .rd-section { border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+  .rd-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .rd-row > :first-child { flex: 1; }
+  .rd-role { border-left: 3px solid var(--accent-dim); padding-left: 10px; margin: 8px 0; }
+  .rd-item { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 4px; }
+  .rd-item textarea { flex: 1; }
+  .rd-item select { width: 76px; flex: none; }
+  .rd-mini { padding: 2px 7px; font-size: 12px; line-height: 1.4; border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 5px; cursor: pointer; }
+  .rd-mini:hover { background: var(--bg-hover); }
+  .rd-mini.danger { color: var(--danger); }
+  .rd-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .rd-save { position: sticky; bottom: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rd-status { font-size: 12px; color: var(--text-muted); }
+  .rd-status.err { color: var(--danger); }
+  .rd-preview { position: sticky; top: 8px; }
+  .rd-preview iframe { width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 1px solid var(--border); border-radius: var(--radius); background: #e5e7eb; }
+  .rd-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .rd-meta.warn { color: var(--warning); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rd">
+  <div>
+    <div class="rd-panel">
+      <h2>Template</h2>
+      <div class="rd-templates" id="rd-templates"></div>
+      <p class="rd-meta" style="margin-top:8px">Single-column templates only, so ATS parsers read them in order.</p>
+    </div>
+    <div class="rd-panel">
+      <h2>Formatting</h2>
+      <div class="rd-grid" id="rd-format"></div>
+    </div>
+    <div class="rd-panel">
+      <h2>Content</h2>
+      <div class="rd-field">
+        <label for="rd-header">Header (name on the first line, then contact lines)</label>
+        <textarea id="rd-header" rows="3"></textarea>
+      </div>
+      <div id="rd-sections" style="margin-top:12px"></div>
+      <div class="rd-actions"><button type="button" class="rd-mini" id="rd-add-section">+ Section</button></div>
+    </div>
+    <div class="rd-save">
+      <button type="button" class="btn btn-primary" id="rd-save">Save</button>
+      <button type="button" class="btn btn-secondary" id="rd-save-pdf">Save &amp; regenerate PDF</button>
+      <span class="rd-status" id="rd-status" role="status"></span>
+    </div>
+  </div>
+  <div class="rd-preview">
+    <div class="rd-meta" id="rd-pages">Preview</div>
+    <iframe id="rd-frame" title="Resume preview" sandbox></iframe>
+  </div>
+</div>
+<form id="rd-regen" method="post" action="{% url 'regenerate_pdf' resume.pk %}" hidden>{% csrf_token %}</form>
+{{ state|json_script:"rd-state" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var S = JSON.parse(document.getElementById('rd-state').textContent);
+  var urls = {
+    preview: "{% url 'resume_designer_preview' resume.pk %}",
+    save: "{% url 'resume_designer_save' resume.pk %}"
+  };
+  var csrf = document.querySelector('#rd-regen [name=csrfmiddlewaretoken]').value;
+  var structure = S.structure, settings = S.settings, version = S.version;
+  var dirty = false, previewTimer = null, previewSeq = 0;
+
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      if (k === 'class') n.className = props[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), props[k]);
+      else n.setAttribute(k, props[k]);
+    });
+    (kids || []).forEach(function (c) { n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function touch() { dirty = true; setStatus(''); schedulePreview(); }
+  function setStatus(msg, err) {
+    var s = document.getElementById('rd-status');
+    s.textContent = msg; s.className = 'rd-status' + (err ? ' err' : '');
+  }
+  function move(list, i, d) {
+    var j = i + d; if (j < 0 || j >= list.length) return;
+    var t = list[i]; list[i] = list[j]; list[j] = t; renderSections(); touch();
+  }
+  function remove(list, i) { list.splice(i, 1); renderSections(); touch(); }
+  function field(value, onInput, tag, ph) {
+    var n = el(tag || 'input', tag ? {rows: 1} : {type: 'text'});
+    if (ph) n.placeholder = ph;
+    n.value = value || '';
+    n.addEventListener('input', function () { onInput(n.value); touch(); });
+    return n;
+  }
+  function tools(list, i) {
+    return [
+      el('button', {type: 'button', class: 'rd-mini', title: 'Move up', onclick: function () { move(list, i, -1); }}, ['↑']),
+      el('button', {type: 'button', class: 'rd-mini', title: 'Move down', onclick: function () { move(list, i, 1); }}, ['↓']),
+      el('button', {type: 'button', class: 'rd-mini danger', title: 'Delete', onclick: function () { remove(list, i); }}, ['✕'])
+    ];
+  }
+  function kindSelect(item) {
+    var sel = el('select', {}, [el('option', {value: 'bullet'}, ['Bullet']), el('option', {value: 'p'}, ['Text'])]);
+    sel.value = item.kind || item.type;
+    sel.addEventListener('change', function () { if ('kind' in item) item.kind = sel.value; else item.type = sel.value; touch(); });
+    return sel;
+  }
+
+  function renderRole(role, list, idx) {
+    var box = el('div', {class: 'rd-role'});
+    box.appendChild(el('div', {class: 'rd-row'}, [field(role.title, function (v) { role.title = v; }, null, 'Company | Job title')].concat(tools(list, idx))));
+    box.appendChild(el('div', {class: 'rd-row'}, [field(role.meta, function (v) { role.meta = v; }, null, 'Location | Dates')]));
+    box.appendChild(el('div', {class: 'rd-row'}, [field(role.tools, function (v) { role.tools = v; }, null, 'Tools used (optional)')]));
+    role.items.forEach(function (item, k) {
+      box.appendChild(el('div', {class: 'rd-item'}, [kindSelect(item), field(item.text, function (v) { item.text = v; }, 'textarea')].concat(tools(role.items, k))));
+    });
+    box.appendChild(el('div', {class: 'rd-actions'}, [
+      el('button', {type: 'button', class: 'rd-mini', onclick: function () { role.items.push({kind: 'bullet', text: ''}); renderSections(); touch(); }}, ['+ Bullet'])
+    ]));
+    return box;
+  }
+
+  function renderSections() {
+    var host = document.getElementById('rd-sections');
+    host.textContent = '';
+    structure.sections.forEach(function (sec, si) {
+      var box = el('div', {class: 'rd-section'});
+      box.appendChild(el('div', {class: 'rd-row'}, [field(sec.title, function (v) { sec.title = v; }, null, 'SECTION NAME')].concat(tools(structure.sections, si))));
+      sec.entries.forEach(function (entry, ei) {
+        if (entry.type === 'role') box.appendChild(renderRole(entry, sec.entries, ei));
+        else box.appendChild(el('div', {class: 'rd-item'}, [kindSelect(entry), field(entry.text, function (v) { entry.text = v; }, 'textarea')].concat(tools(sec.entries, ei))));
+      });
+      box.appendChild(el('div', {class: 'rd-actions'}, [
+        el('button', {type: 'button', class: 'rd-mini', onclick: function () { sec.entries.push({type: 'role', title: '', meta: '', tools: '', items: [{kind: 'bullet', text: ''}]}); renderSections(); touch(); }}, ['+ Role']),
+        el('button', {type: 'button', class: 'rd-mini', onclick: function () { sec.entries.push({type: 'bullet', text: ''}); renderSections(); touch(); }}, ['+ Bullet']),
+        el('button', {type: 'button', class: 'rd-mini', onclick: function () { sec.entries.push({type: 'p', text: ''}); renderSections(); touch(); }}, ['+ Text'])
+      ]));
+      host.appendChild(box);
+    });
+  }
+
+  var LEVELS = [['section_spacing', 'Section spacing'], ['item_spacing', 'Item spacing'], ['line_height', 'Line height'], ['font_size', 'Font size'], ['header_scale', 'Heading size']];
+  var MARGINS = [['margin_top', 'Top margin (mm)'], ['margin_bottom', 'Bottom margin (mm)'], ['margin_left', 'Left margin (mm)'], ['margin_right', 'Right margin (mm)']];
+  function renderFormat() {
+    var host = document.getElementById('rd-format');
+    host.textContent = '';
+    function wrap(label, input) { return el('div', {}, [el('label', {}, [label]), input]); }
+    function range(key, min, max) {
+      var r = el('input', {type: 'range', min: min, max: max, step: 1});
+      r.value = settings[key];
+      r.addEventListener('input', function () { settings[key] = parseInt(r.value, 10); touch(); });
+      return r;
+    }
+    function select(key, options) {
+      var s = el('select', {}, options.map(function (o) { return el('option', {value: o[0]}, [o[1]]); }));
+      s.value = settings[key];
+      s.addEventListener('change', function () { settings[key] = s.value; touch(); });
+      return s;
+    }
+    host.appendChild(wrap('Page size', select('page_size', Object.keys(S.page_sizes).map(function (k) { return [k, S.page_sizes[k]]; }))));
+    host.appendChild(wrap('Accent colour', select('accent', Object.keys(S.accents).map(function (k) { return [k, k]; }))));
+    host.appendChild(wrap('Heading font', select('header_font', S.fonts.map(function (f) { return [f, f]; }))));
+    host.appendChild(wrap('Body font', select('body_font', S.fonts.map(function (f) { return [f, f]; }))));
+    LEVELS.forEach(function (l) { host.appendChild(wrap(l[1], range(l[0], 1, 5))); });
+    MARGINS.forEach(function (m) { host.appendChild(wrap(m[1], range(m[0], 5, 25))); });
+    var cb = el('input', {type: 'checkbox'});
+    cb.checked = !!settings.compact;
+    cb.addEventListener('change', function () { settings.compact = cb.checked; touch(); });
+    host.appendChild(el('label', {}, [cb, ' Compact mode']));
+    host.appendChild(el('button', {type: 'button', class: 'rd-mini', onclick: function () {
+      settings = Object.assign({}, S.defaults, {template: settings.template}); renderFormat(); touch();
+    }}, ['Reset formatting']));
+  }
+
+  function renderTemplates() {
+    var host = document.getElementById('rd-templates');
+    host.textContent = '';
+    S.templates.forEach(function (t) {
+      host.appendChild(el('button', {type: 'button', class: 'rd-tpl', 'aria-pressed': String(settings.template === t.id), title: t.description, onclick: function () {
+        settings.template = t.id;
+        var preset = S.font_presets[t.id];
+        if (preset) { settings.header_font = preset.header_font; settings.body_font = preset.body_font; }
+        renderTemplates(); renderFormat(); touch();
+      }}, [el('b', {}, [t.name]), el('span', {}, [t.description])]));
+    });
+  }
+
+  function payload() { return JSON.stringify({structure: structure, settings: settings, version: version}); }
+
+  function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 450); }
+  function refreshPreview() {
+    var seq = ++previewSeq;
+    fetch(urls.preview, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: payload()})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (seq !== previewSeq || !d.html) return;
+        document.getElementById('rd-frame').srcdoc = d.html;
+        var p = document.getElementById('rd-pages');
+        p.textContent = d.pages + (d.pages === 1 ? ' page' : ' pages') + ' when printed';
+        p.className = 'rd-meta' + (d.pages > 2 ? ' warn' : '');
+      })
+      .catch(function () { setStatus('Preview unavailable.', true); });
+  }
+
+  function save(thenRegenerate) {
+    setStatus('Saving…');
+    fetch(urls.save, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: payload()})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        if (!res.ok) { setStatus(res.d.error || 'Save failed.', true); return; }
+        version = res.d.version; dirty = false;
+        if (thenRegenerate) { document.getElementById('rd-regen').submit(); return; }
+        setStatus('Saved. Regenerate the PDF to print with these changes.');
+      })
+      .catch(function () { setStatus('Save failed.', true); });
+  }
+
+  var header = document.getElementById('rd-header');
+  header.value = structure.header.join('\n');
+  header.rows = Math.max(3, structure.header.length + 1);
+  header.addEventListener('input', function () { structure.header = header.value.split('\n'); touch(); });
+  document.getElementById('rd-add-section').addEventListener('click', function () {
+    structure.sections.push({title: '', entries: []}); renderSections(); touch();
+  });
+  document.getElementById('rd-save').addEventListener('click', function () { save(false); });
+  document.getElementById('rd-save-pdf').addEventListener('click', function () { save(true); });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  renderTemplates(); renderFormat(); renderSections(); refreshPreview();
+})();
+</script>
+{% endblock %}

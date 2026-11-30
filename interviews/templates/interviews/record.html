@@ -1,0 +1,156 @@
+{% extends "resume/base.html" %}
+{% load static %}
+
+{% block title %}Record interview — QuickResume{% endblock %}
+{% block page_title %}Record an interview{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'interview_list' %}" class="btn btn-secondary btn-sm">&larr; Interviews</a>
+<a href="{% url 'interview_setup' %}" class="btn btn-secondary btn-sm">Setup guide</a>
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'interviews/howto.css' %}">
+<style>
+  .meter { height: 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; width: 0; background: var(--success); transition: width 0.08s linear; }
+  .meter.hot > div { background: var(--warning); }
+  .source-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .rec-status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .rec-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+  .rec-dot.live { background: var(--danger); animation: rec-pulse 1.2s ease-in-out infinite; }
+  @keyframes rec-pulse { 50% { opacity: 0.35; } }
+  .rec-timer { font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 1px; }
+  .rec-stats { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+  .rec-stats strong { color: var(--text); font-variant-numeric: tabular-nums; }
+  .field-error { color: var(--danger); font-size: 12px; margin-top: 4px; }
+  @media (max-width: 760px) { .source-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include "interviews/_engine_alert.html" %}
+
+<div id="recorder"
+     data-start-url="{% url 'interview_start' %}"
+     data-list-url="{% url 'interview_list' %}">
+  {% csrf_token %}
+
+  <div class="alert alert-warning" id="unsupported" style="display:none;margin-bottom:16px;"></div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#128221;</span> Interview details</div>
+    <div class="form-group">
+      <label class="form-label" for="rec-title">Title</label>
+      <input type="text" id="rec-title" class="form-control" maxlength="200" placeholder="e.g. Acme — recruiter screen">
+      <div class="field-error" data-error-for="title"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="rec-application">Application <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+      <select id="rec-application" class="form-control">
+        <option value="">— Not linked —</option>
+        {% for app in applications %}
+        <option value="{{ app.pk }}" {% if initial_application == app.pk|stringformat:"s" %}selected{% endif %}>
+          {{ app.job_description.company|default:"(no company)" }} — {{ app.job_description.title }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="rec-meeting">Meeting link <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+      <div style="display:flex;gap:8px;">
+        <input type="url" id="rec-meeting" class="form-control" placeholder="https://meet.google.com/… or https://zoom.us/j/…">
+        <button type="button" class="btn btn-secondary" id="open-meeting" disabled>Open meeting</button>
+      </div>
+      <div class="form-help">Opens in a new browser tab only when you click. Zoom links open the web client, since the browser can't capture the Zoom app.</div>
+      <div class="field-error" data-error-for="meeting_url"></div>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer;">
+        <input type="checkbox" id="rec-consent" style="margin-top:4px;">
+        <span>I'm allowed to record this conversation.
+          <span style="color:var(--text-muted);display:block;font-size:12px;">
+            Recording laws differ by place — some require everyone's consent — and some employers' interview terms forbid it.
+          </span></span>
+      </label>
+      <div class="field-error" data-error-for="consent_confirmed"></div>
+      <input type="text" id="rec-consent-note" class="form-control" maxlength="2000" style="margin-top:8px;"
+             placeholder="Optional note, e.g. “recruiter agreed by email on Oct 3”">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between;">
+      <span><span class="title-icon">&#127911;</span> Audio sources</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="refresh-devices">Refresh devices</button>
+    </div>
+    <div class="source-grid">
+      <div>
+        <div class="form-label" id="them-label">Their audio</div>
+        <div class="seg" role="radiogroup" aria-labelledby="them-label">
+          <label><input type="radio" name="them-mode" id="mode-tab" value="tab"><span>Browser tab</span></label>
+          <label><input type="radio" name="them-mode" id="mode-loop" value="loop"><span>Loopback device</span></label>
+        </div>
+        <div id="them-tab" style="margin-top:10px;">
+          <div class="form-help">Your browser asks which tab to share when you press <em>Test levels</em> or <em>Start recording</em>. Pick the meeting tab and tick <strong>Also share tab audio</strong>.</div>
+        </div>
+        <div id="them-loop" style="margin-top:10px;display:none;">
+          <label class="form-label" for="src-them" style="font-weight:500;">Loopback input</label>
+          <select id="src-them" class="form-control"></select>
+          <div class="form-help">The virtual cable the meeting app plays into, such as BlackHole, VB-Cable or a PipeWire monitor.</div>
+        </div>
+        <div class="meter" id="meter-them"><div></div></div>
+      </div>
+      <div>
+        <label class="form-label" for="src-you">Your microphone</label>
+        <select id="src-you" class="form-control"></select>
+        <div class="form-help">Recorded separately, so the transcript can tell you apart from them.</div>
+        <div class="meter" id="meter-you"><div></div></div>
+      </div>
+    </div>
+    <div id="device-note" class="form-help" style="margin-top:12px;"></div>
+    <div style="margin-top:14px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="test-levels">Test levels</button>
+      <span class="form-help" style="margin-left:8px;">Shows live levels without recording anything. Play some audio in the meeting to check “Their audio” moves.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <details id="howto" open>
+      <summary class="card-title" style="cursor:pointer;margin-bottom:0;"><span class="title-icon">&#128161;</span> <span>How to set up <span id="howto-name">Browser tab</span> capture</span></summary>
+      <div id="howto-tab" style="margin-top:14px;">{% include "interviews/_howto_tab.html" %}</div>
+      <div id="howto-loop" style="margin-top:14px;display:none;">{% include "interviews/_howto_loopback.html" %}</div>
+      <div class="form-help" style="margin-top:12px;">Two methods, same result: <a href="{% url 'interview_setup' %}#tab">compare them in the setup guide</a>.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#9679;</span> Recorder</div>
+    <div class="rec-status">
+      <span class="rec-dot" id="rec-dot"></span>
+      <span class="rec-timer" id="rec-timer">0:00</span>
+      <span id="rec-state" class="badge badge-gray">Idle</span>
+    </div>
+    <div class="rec-stats">
+      <span>Sent <strong id="stat-sent">0 KB</strong></span>
+      <span>Chunks uploaded <strong id="stat-chunks">0</strong></span>
+      <span>Waiting <strong id="stat-pending">0</strong></span>
+      <span>Failed <strong id="stat-failed">0</strong></span>
+    </div>
+    <div class="alert alert-warning" id="rec-warning" style="display:none;margin-top:14px;"></div>
+    <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-lg" id="btn-start">&#9679; Start recording</button>
+      <button type="button" class="btn btn-danger btn-lg" id="btn-stop" style="display:none;">&#9632; Stop &amp; save</button>
+      <button type="button" class="btn btn-secondary" id="btn-retry" style="display:none;">Retry failed uploads</button>
+    </div>
+    <div class="form-help" style="margin-top:12px;">
+      Audio uploads to your own QuickResume server every few seconds as you record. Keep this tab open until you press Stop.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'interviews/howto.js' %}"></script>
+<script src="{% static 'interviews/recorder.js' %}"></script>
+{% endblock %}

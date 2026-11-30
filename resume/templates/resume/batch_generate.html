@@ -1,0 +1,166 @@
+{% extends "resume/base.html" %}
+{% load resume_filters %}
+
+{% block title %}Batch Generate — QuickResume{% endblock %}
+{% block page_title %}Batch Generate Resumes{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'job_description_list' %}" class="btn btn-secondary btn-sm">&larr; Job Descriptions</a>
+{% endblock %}
+
+{% block content %}
+
+{% if not batch_model %}
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  <strong>No Batch Model configured.</strong>
+  <a href="{% url 'settings' %}">Set a Batch Model (or Primary Model) in Settings</a> before generating.
+</div>
+{% endif %}
+
+{% if not master_resumes %}
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  You don't have any active master resumes yet.
+  <a href="{% url 'master_resume_create' %}">Create one</a> before generating.
+</div>
+{% endif %}
+
+{% if not job_descriptions %}
+<div class="empty-state">
+  <div class="empty-icon">&#128203;</div>
+  <h3>No job descriptions yet</h3>
+  <p>Add a few job descriptions, then come back here to generate resumes for all of them at once.</p>
+  <br>
+  <a href="{% url 'job_description_create' %}" class="btn btn-primary">&#43; Add Job Description</a>
+</div>
+{% else %}
+
+<form method="post" id="batch-generate-form">
+  {% csrf_token %}
+
+  <div class="card">
+    <div class="card-title"><span class="title-icon">&#9881;</span> Batch Settings</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="form-group">
+        <label class="form-label">AI Model</label>
+        <div class="form-control" style="background:var(--bg);">
+          {% if batch_model %}<code>{{ batch_model }}</code>{% else %}<span style="color:var(--text-muted);">not configured</span>{% endif %}
+        </div>
+        <div class="form-help">
+          Used for every resume generated in this batch.
+          {% if batch_model|slice:"-6:" == ":batch" %}
+          This is a Batch API model — results are processed asynchronously by OpenRouter and may
+          take anywhere from minutes to 24 hours to appear on the next page.
+          {% endif %}
+          Set via <a href="{% url 'settings' %}">Settings &rarr; Batch Model</a>.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="notes">Notes (optional)</label>
+        <textarea name="notes" id="notes" class="form-control" rows="1"
+                  placeholder="Applied to every application in this batch..."></textarea>
+      </div>
+    </div>
+
+    <div class="form-check" style="margin-top:4px;">
+      <input type="checkbox" name="is_government_job" id="is_government_job" class="form-check-input">
+      <label class="form-check-label" for="is_government_job">Government Job</label>
+      <div class="form-help">Check if every job in this batch is a government/federal position.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span class="title-icon">&#128203;</span> Select Job Descriptions
+      <span style="float:right;font-weight:400;">
+        <a href="#" id="select-all" style="font-size:12px;">Select all</a>
+        &middot;
+        <a href="#" id="select-none" style="font-size:12px;">Select none</a>
+      </span>
+    </div>
+
+    <div class="form-help" style="margin-bottom:8px;">
+      Rows left on <em>Auto-select by resume name</em> get their master resume picked during the
+      run by matching your master resume names against each posting's title (Utility Model if
+      configured, keyword match otherwise). Each pick is logged in the run transcript.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:32px;"></th>
+            <th>Job Title</th>
+            <th>Company</th>
+            <th>Existing Resumes</th>
+            <th>Master Resume</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for jd in job_descriptions %}
+          <tr>
+            <td>
+              <input type="checkbox" class="jd-checkbox" name="include" value="{{ jd.pk }}"
+                     {% if jd.resume_count == 0 %}checked{% endif %}>
+            </td>
+            <td>
+              <strong>{{ jd.title }}</strong>
+              {% if jd.url %}
+                <a href="{{ jd.url }}" target="_blank" style="margin-left:6px;font-size:11px;color:var(--text-muted);">&#8599;</a>
+              {% endif %}
+            </td>
+            <td>{{ jd.company|default:"—" }}</td>
+            <td>
+              {% if jd.resume_count > 0 %}
+              <span class="badge badge-purple">{{ jd.resume_count }}</span>
+              {% else %}
+              <span style="color:var(--text-muted);font-size:12px;">none yet</span>
+              {% endif %}
+            </td>
+            <td>
+              <select name="master_resume_{{ jd.pk }}" class="form-control" style="min-width:220px;">
+                <option value="">Auto-select by resume name</option>
+                {% for mr in master_resumes %}
+                <option value="{{ mr.pk }}">
+                  {{ mr.name }}{% if mr.target_role %} [{{ mr.get_target_role_display }}]{% endif %}
+                </option>
+                {% endfor %}
+              </select>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="margin-top:8px;">
+    <button type="submit" class="btn btn-primary btn-lg" id="submit-btn" {% if not master_resumes or not batch_model %}disabled{% endif %}>
+      &#10024; Generate Selected Resumes
+    </button>
+    <div id="loading-msg" style="display:none;margin-top:14px;" class="alert alert-info">
+      &#8987; Starting the batch in the background&hellip; you'll be taken to a progress page.
+    </div>
+  </div>
+</form>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('select-all')?.addEventListener('click', function(e) {
+    e.preventDefault();
+    document.querySelectorAll('.jd-checkbox').forEach(function(cb) { cb.checked = true; });
+  });
+  document.getElementById('select-none')?.addEventListener('click', function(e) {
+    e.preventDefault();
+    document.querySelectorAll('.jd-checkbox').forEach(function(cb) { cb.checked = false; });
+  });
+  document.getElementById('batch-generate-form')?.addEventListener('submit', function() {
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Generating...';
+    document.getElementById('loading-msg').style.display = 'block';
+  });
+</script>
+{% endblock %}

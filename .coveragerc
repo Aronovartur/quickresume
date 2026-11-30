@@ -1,0 +1,9 @@
+[run]
+source = resume,advisor,surveillance
+omit =
+    */migrations/*
+    */tests*.py
+    */apps.py
+
+[report]
+skip_empty = True

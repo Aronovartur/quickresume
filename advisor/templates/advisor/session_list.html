@@ -1,0 +1,48 @@
+{% extends "resume/base.html" %}
+
+{% block page_title %}Advisor{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'advisor_resume_edits' %}" class="btn btn-secondary btn-sm">&#9998; Resume edits</a>
+<a href="{% url 'advisor_agent' %}" class="btn btn-secondary btn-sm">&#129302; Agent</a>
+<form method="post" action="{% url 'advisor_session_new' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary btn-sm">+ New Chat</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title">Advisor Sessions</div>
+  {% if sessions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Title</th><th>Model</th><th>Updated</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for session in sessions %}
+        <tr>
+          <td><a href="{% url 'advisor_chat' session.pk %}">{{ session.title|default:"Untitled chat" }}</a></td>
+          <td>{{ session.model_id|default:"—" }}</td>
+          <td>{{ session.updated_at }}</td>
+          <td>
+            <form method="post" action="{% url 'advisor_session_delete' session.pk %}" onsubmit="return confirm('Delete this session?');" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128172;</div>
+    <h3>No advisor chats yet</h3>
+    <p>Start a new chat to get job recommendations from your database.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "resume/base.html" %}
+{% block page_title %}Review Gmail Update{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">{{ proposal.subject|default:"Untitled message" }}</div>
+  <p>{{ proposal.sender }} · {{ proposal.received_at|date:"M j, Y H:i" }}</p>
+  <p class="form-help">Account: {{ proposal.email_address }} · Message ID: {{ proposal.gmail_message_id }} · {{ proposal.get_status_display }}</p>
+  <p><strong>Summary:</strong> {{ proposal.summary|default:"No reliable summary available." }}</p>
+  <p><strong>Rationale:</strong> {{ proposal.rationale|default:"No rationale supplied. Verify the message before accepting." }}</p>
+  <p class="form-help">Suggested application ID: {{ proposal.suggested_application_id|default:"No reliable match" }}. Stage at sync: {{ proposal.observed_stage|default:"Unknown" }}. Suggested stage: {{ proposal.proposed_stage|default:"None" }}.</p>
+  {% if proposal.status == 'pending' %}
+    <form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Accept update</button></form>
+    <form method="post" action="{% url 'gmail_review_decision' proposal.pk 'dismiss' %}" style="margin-top:16px;">{% csrf_token %}<button class="btn btn-secondary">Dismiss</button></form>
+  {% elif proposal.status == 'accepted' %}
+    <p>Undo restores the prior stage only if no newer stage event exists. It retains the audit history and does not reverse Gmail filing or previously started analyses.</p>
+    <form method="post" action="{% url 'gmail_review_decision' proposal.pk 'undo' %}">{% csrf_token %}<button class="btn btn-secondary">Undo acceptance</button></form>
+  {% endif %}
+  {% if proposal.accepted_stage %}<p>Accepted stage: {{ proposal.accepted_stage }}.</p>{% endif %}
+  {% if proposal.application %}<p><a href="{% url 'application_detail' proposal.application_id %}">Open application</a></p>{% endif %}
+  {% if proposal.filing_status %}<p>Gmail filing: {{ proposal.filing_status }}. {{ proposal.filing_error }}</p>{% endif %}
+  <p><a href="{% url 'gmail_reviews' %}">Back to Gmail Review</a></p>
+</div>
+{% endblock %}

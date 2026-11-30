@@ -19,7 +19,11 @@
         <label class="form-label" for="{{ form.name.id_for_label }}">Resume Name</label>
         {{ form.name }}
         {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-        <div class="form-help">A short identifier, e.g. "CSM Resume — Jane Doe"</div>
+        <div class="form-help">
+          Name it after the role family it targets, as the title appears in postings — e.g.
+          "Implementation", "Customer Success". Auto-select matches this name against each
+          job description when generating.
+        </div>
       </div>
       <div class="form-group" style="margin-bottom:0;">
         <label class="form-label" for="{{ form.target_role.id_for_label }}">Target Role</label>
@@ -66,7 +70,7 @@
       <tbody>
         {% for tr in tailored %}
         <tr>
-          <td>{{ tr.job_description }}</td>
+          <td>{{ tr.application.job_description }}</td>
           <td style="color:var(--text-muted);font-size:13px;">{{ tr.created_at|date:"M j, Y" }}</td>
           <td><a href="{% url 'tailored_resume_detail' tr.pk %}" class="btn btn-secondary btn-sm">View</a></td>
         </tr>

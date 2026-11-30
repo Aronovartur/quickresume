@@ -1,0 +1,30 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Bulk Add Companies — QuickResume{% endblock %}
+{% block page_title %}Bulk Add Companies{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:700px;">
+  <div class="card-title"><span class="title-icon">&#127970;</span> Bulk Add Companies</div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="form-group" style="margin-bottom:14px;">
+      <label class="form-label" for="{{ form.names.id_for_label }}">{{ form.names.label }}</label>
+      {{ form.names }}
+      {% if form.names.errors %}<ul class="errorlist">{% for e in form.names.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="form-help">{{ form.names.help_text }}</div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="submit" class="btn btn-primary btn-lg">&#10003; Add Companies</button>
+      <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

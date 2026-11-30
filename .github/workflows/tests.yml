@@ -1,0 +1,68 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quickresume
+          POSTGRES_PASSWORD: quickresume_ci
+          POSTGRES_DB: quickresume
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SECRET_KEY: ci-test-secret-key-not-for-production
+      DEBUG: 'True'
+      PGDATABASE: quickresume
+      PGUSER: quickresume
+      PGPASSWORD: quickresume_ci
+      PGHOST: localhost
+      PGPORT: '5432'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests with coverage
+        run: coverage run manage.py test
+
+      # Catches the day a CSS change introduces a gutter, shrinks body text
+      # below 9pt, or breaks font embedding — silent everywhere else.
+      - name: Check PDF templates parse cleanly
+        run: python manage.py check_ats_templates --verbose
+
+      - name: Coverage report
+        run: coverage report -m
+
+      - name: Build HTML coverage report
+        if: always()
+        run: coverage html
+
+      - name: Upload HTML coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: htmlcov/
+          retention-days: 14

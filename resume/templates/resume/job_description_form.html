@@ -11,8 +11,44 @@
 <div class="card" style="max-width:900px;">
   <div class="card-title"><span class="title-icon">&#128203;</span> {{ title }}</div>
 
+  {% if duplicate_matches %}
+  <div class="form-group" style="background:rgba(246,166,35,0.12);border:1px solid #f6a623;border-radius:var(--radius);padding:12px 14px;margin-bottom:16px;">
+    <strong>You've already saved this URL.</strong>
+    <ul style="margin:6px 0 0;padding-left:18px;">
+      {% for match in duplicate_matches %}
+        <li><a href="{% url 'application_detail' match.application.pk %}">{{ match }}</a></li>
+      {% endfor %}
+    </ul>
+    <div class="form-help">Save again below if this is intentional (e.g. reapplying, or a different role posted at the same link).</div>
+  </div>
+  {% endif %}
+
+  {% if not jd %}
+  <div class="form-group" style="background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius);padding:12px 14px;">
+    <div class="form-label" style="margin-bottom:8px;">&#128247; Scan from photo</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <label class="btn btn-secondary btn-sm full-mobile" for="jd-photo-camera" style="cursor:pointer;">Take photo</label>
+      <label class="btn btn-secondary btn-sm full-mobile" for="jd-photo-files" style="cursor:pointer;">Choose images</label>
+    </div>
+    <input type="file" id="jd-photo-camera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="jd-photo-files" accept="image/*" multiple hidden>
+    <div id="jd-photo-thumbs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;"></div>
+    <div id="jd-photo-actions" style="display:none;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <button type="button" id="jd-photo-add" class="btn btn-secondary btn-sm full-mobile">+ Add another page</button>
+      <button type="button" id="jd-photo-read" class="btn btn-primary btn-sm full-mobile">Read job posting</button>
+      <button type="button" id="jd-photo-clear" class="btn btn-secondary btn-sm full-mobile">Clear</button>
+    </div>
+    <label id="jd-photo-check-label" style="display:none;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text-muted);">
+      <input type="checkbox" id="jd-photo-check" checked> Proofread the text afterwards (fixes obvious misread words)
+    </label>
+    <div id="jd-photo-fixes" style="display:none;margin-top:10px;font-size:13px;"></div>
+    <div id="jd-photo-status" class="form-help" role="status" aria-live="polite">Photograph the posting (several shots for a long one), then review the text before saving.</div>
+  </div>
+  {% endif %}
+
   <form method="post">
     {% csrf_token %}
+    {% if duplicate_matches %}<input type="hidden" name="confirm_duplicate" value="1">{% endif %}
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
       <div class="form-group">
@@ -35,10 +71,13 @@
     </div>
 
     <div class="form-group">
-      <label class="form-label" for="{{ form.content.id_for_label }}">Job Description</label>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;">
+        <label class="form-label" for="{{ form.content.id_for_label }}">Job Description</label>
+        <button type="button" id="jd-clean-markup-btn" class="btn btn-secondary btn-sm">&#129529; Clean Up Markup</button>
+      </div>
       {{ form.content }}
       {% if form.content.errors %}<ul class="errorlist">{% for e in form.content.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-      <div class="form-help">Paste the full job description text. The more detail, the better the tailored resume will be.</div>
+      <div class="form-help">Paste the full job description text. The more detail, the better the tailored resume will be. "Clean Up Markup" strips leftover HTML tags and stray whitespace from a pasted description.</div>
     </div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
@@ -48,4 +87,164 @@
     </div>
   </form>
 </div>
+
+<script>
+  (function () {
+    var cam = document.getElementById('jd-photo-camera');
+    if (!cam) { return; }
+    var files = document.getElementById('jd-photo-files');
+    var thumbs = document.getElementById('jd-photo-thumbs');
+    var actions = document.getElementById('jd-photo-actions');
+    var status = document.getElementById('jd-photo-status');
+    var readBtn = document.getElementById('jd-photo-read');
+    var MAX = 6, MAX_SIDE = 2000;
+    var blobs = [];
+
+    // Phone photos are 5-12 MB; shrink to ~2000px JPEG before upload (still legible, ~10x smaller).
+    function shrink(file) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        var url = URL.createObjectURL(file);
+        img.onload = function () {
+          var scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { b ? resolve(b) : reject(new Error('encode')); }, 'image/jpeg', 0.85);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+        img.src = url;
+      });
+    }
+    function render() {
+      thumbs.innerHTML = '';
+      blobs.forEach(function (b, i) {
+        var wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative;';
+        var im = document.createElement('img');
+        im.src = URL.createObjectURL(b);
+        im.style.cssText = 'height:72px;width:auto;border-radius:6px;border:1px solid var(--border);display:block;';
+        var x = document.createElement('button');
+        x.type = 'button'; x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+        x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:none;background:var(--danger);color:#fff;cursor:pointer;line-height:1;';
+        x.onclick = function () { blobs.splice(i, 1); render(); };
+        wrap.appendChild(im); wrap.appendChild(x); thumbs.appendChild(wrap);
+      });
+      actions.style.display = blobs.length ? 'flex' : 'none';
+      document.getElementById('jd-photo-check-label').style.display = blobs.length ? 'flex' : 'none';
+    }
+    function add(fileList) {
+      var picked = Array.prototype.slice.call(fileList);
+      if (!picked.length) { return; }
+      status.textContent = 'Preparing photos...';
+      Promise.all(picked.map(shrink)).then(function (out) {
+        blobs = blobs.concat(out).slice(0, MAX);
+        render();
+        status.textContent = blobs.length + ' photo' + (blobs.length === 1 ? '' : 's') + ' ready.';
+      }).catch(function () { status.textContent = 'Could not read that image. Try a JPEG or PNG.'; });
+    }
+    cam.addEventListener('change', function () { add(cam.files); cam.value = ''; });
+    files.addEventListener('change', function () { add(files.files); files.value = ''; });
+    document.getElementById('jd-photo-add').addEventListener('click', function () { cam.click(); });
+    document.getElementById('jd-photo-clear').addEventListener('click', function () {
+      blobs = []; render(); status.textContent = 'Cleared.';
+    });
+
+    function showFixes(d, content) {
+      var box = document.getElementById('jd-photo-fixes');
+      var c = d.check;
+      box.innerHTML = '';
+      if (!c) { box.style.display = 'none'; return; }
+      var head = document.createElement('div');
+      var applied = c.applied || [];
+      head.textContent = (c.sensible === false ? 'Heads up: the text may be incomplete or garbled. ' : '') +
+        (c.notes ? c.notes + ' ' : '') +
+        (applied.length ? 'Proofread fixed ' + applied.length + ' thing' + (applied.length === 1 ? '' : 's') + ':' : 'Proofread found nothing to fix.');
+      head.style.color = c.sensible === false ? 'var(--warning)' : 'var(--text-muted)';
+      box.appendChild(head);
+      if (applied.length) {
+        var list = document.createElement('ul');
+        list.style.cssText = 'margin:6px 0;padding-left:18px;color:var(--text-muted);';
+        applied.forEach(function (a) {
+          var li = document.createElement('li');
+          li.textContent = '\u201c' + a.from + '\u201d \u2192 \u201c' + a.to + '\u201d' + (a.reason ? ' (' + a.reason + ')' : '');
+          list.appendChild(li);
+        });
+        box.appendChild(list);
+        var undo = document.createElement('button');
+        undo.type = 'button'; undo.className = 'btn btn-secondary btn-sm'; undo.textContent = 'Undo fixes';
+        undo.onclick = function () {
+          content.value = content.value.replace(d.content, d.raw_content);
+          box.style.display = 'none';
+        };
+        box.appendChild(undo);
+      }
+      box.style.display = 'block';
+    }
+
+    readBtn.addEventListener('click', function () {
+      var fd = new FormData();
+      fd.append('check', document.getElementById('jd-photo-check').checked ? '1' : '0');
+      document.getElementById('jd-photo-fixes').style.display = 'none';
+      blobs.forEach(function (b, i) { fd.append('images', b, 'page' + (i + 1) + '.jpg'); });
+      readBtn.disabled = true; readBtn.textContent = 'Reading...';
+      status.textContent = 'Reading the posting - this can take up to a minute.';
+      fetch('{% url "job_description_from_images" %}', {
+        method: 'POST', body: fd,
+        headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) { throw new Error(res.d.error || 'failed'); }
+          var title = document.getElementById('{{ form.title.id_for_label }}');
+          var company = document.getElementById('{{ form.company.id_for_label }}');
+          var content = document.getElementById('{{ form.content.id_for_label }}');
+          if (res.d.title && !title.value.trim()) { title.value = res.d.title; }
+          if (res.d.company && !company.value.trim()) { company.value = res.d.company; }
+          var prefix = content.value.trim() ? content.value.replace(/\s+$/, '') + '\n\n' : '';
+          content.value = prefix + res.d.content;
+          blobs = []; render();
+          showFixes(res.d, content);
+          status.textContent = 'Done - check the text below for misread words, then save.';
+          content.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })
+        .catch(function (e) {
+          status.textContent = (e && e.message && e.message !== 'failed' && !/fetch|JSON/i.test(e.message))
+            ? e.message : 'Could not read the photos. Check your connection and try again.';
+        })
+        .finally(function () { readBtn.disabled = false; readBtn.textContent = 'Read job posting'; });
+    });
+  })();
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var btn = document.getElementById('jd-clean-markup-btn');
+    var textarea = document.getElementById('{{ form.content.id_for_label }}');
+    if (!btn || !textarea) { return; }
+    var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    btn.addEventListener('click', function () {
+      var original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Cleaning...';
+      fetch('{% url "job_description_clean_markup" %}', {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'content=' + encodeURIComponent(textarea.value),
+      }).then(function (response) {
+        if (!response.ok) { throw new Error('cleanup failed'); }
+        return response.json();
+      }).then(function (data) {
+        textarea.value = data.content;
+      }).catch(function () {
+        alert('Could not clean up the job description. Please try again.');
+      }).finally(function () {
+        btn.disabled = false;
+        btn.textContent = original;
+      });
+    });
+  });
+</script>
 {% endblock %}

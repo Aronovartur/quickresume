@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Senior Backend Engineer",
+    "company": "Acme Corp",
+    "url": "https://careers.acme.example/jobs/12345",
+    "content": "About the role\nWe are looking for a Senior Backend Engineer to design and scale our payments APIs.\n\nResponsibilities\n- Build and maintain Python/Django services\n- Design PostgreSQL schemas and optimize queries\n\nRequirements\n- 5+ years of backend experience\n- Strong knowledge of REST API design, AWS, and CI/CD"
+  },
+  {
+    "title": "Product Manager, Growth",
+    "company": "Globex",
+    "url": "https://globex.example/careers/pm-growth",
+    "content": "Own the growth roadmap for our self-serve product. Partner with design and engineering, run experiments, and report on funnel metrics.\n\nRequirements: 3+ years of PM experience, SQL fluency, A/B testing."
+  },
+  {
+    "title": "Customer Success Manager",
+    "company": "",
+    "url": "",
+    "content": "Only `content` is required. title defaults to \"Untitled\"; company and url are optional (a blank url disables duplicate detection for that row)."
+  }
+]

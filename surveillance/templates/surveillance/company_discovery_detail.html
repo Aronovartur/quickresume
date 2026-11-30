@@ -1,0 +1,156 @@
+{% extends "resume/base.html" %}
+
+{% block title %}Discovery Request #{{ discovery_request.pk }} — QuickResume{% endblock %}
+{% block page_title %}Discovery Request #{{ discovery_request.pk }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'surveillance_company_discovery_list' %}" class="btn btn-secondary btn-sm">History</a>
+  <a href="{% url 'surveillance_company_list' %}" class="btn btn-secondary btn-sm">&larr; Back to List</a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .cron-progress-bar-track {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .cron-progress-bar-fill {
+    background: var(--accent);
+    height: 100%;
+    transition: width 0.3s ease;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128269;</span> Prompt</div>
+  <p style="white-space:pre-wrap;">{{ discovery_request.prompt }}</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+    <span class="badge badge-blue">{% if discovery_request.use_perplexity %}Perplexity{% else %}Brave Search{% endif %}</span>
+    {% if discovery_request.cron_job_run.status == 'running' %}<span class="badge badge-blue">Running</span>
+    {% elif discovery_request.cron_job_run.status == 'succeeded' %}<span class="badge badge-green">Succeeded</span>
+    {% elif discovery_request.cron_job_run.status == 'failed' %}<span class="badge badge-red">Failed</span>
+    {% elif discovery_request.cron_job_run.status == 'stopped' %}<span class="badge badge-gray">Stopped</span>
+    {% endif %}
+  </div>
+
+  {% if discovery_request.cron_job_run.status == 'running' %}
+  <div style="margin-top:16px;">
+    <div class="cron-progress-bar-track">
+      <div class="cron-progress-bar-fill" style="width: {% widthratio discovery_request.cron_job_run.current discovery_request.cron_job_run.total|default:1 100 %}%;"></div>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:4px;" class="cron-progress-text">
+      {{ discovery_request.cron_job_run.current }}{% if discovery_request.cron_job_run.total %} / {{ discovery_request.cron_job_run.total }}{% endif %}
+      {% if discovery_request.cron_job_run.current_label %} &mdash; {{ discovery_request.cron_job_run.current_label }}{% endif %}
+    </div>
+  </div>
+  {% elif discovery_request.cron_job_run.status == 'failed' and discovery_request.cron_job_run.error_message %}
+  <p style="color:var(--danger);margin-top:12px;">{{ discovery_request.cron_job_run.error_message }}</p>
+  {% endif %}
+</div>
+
+{% if discovery_request.generated_queries %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#128269;</span> Generated Search Queries</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Query</th><th>Results</th></tr>
+      </thead>
+      <tbody>
+        {% for record in discovery_request.search_log %}
+        <tr>
+          <td>{{ record.query }}</td>
+          <td>
+            {% if record.error %}
+              <span style="color:var(--danger);">failed: {{ record.error|truncatechars:80 }}</span>
+            {% else %}
+              {{ record.result_count }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% for query in pending_queries %}
+        <tr><td>{{ query }}</td><td style="color:var(--text-muted);">pending&hellip;</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if discovered_items %}
+<div class="card">
+  <div class="card-title"><span class="title-icon">&#127970;</span> Discovered Companies</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>City</th><th>Website</th><th>Reason</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for item in discovered_items %}
+        <tr>
+          <td><strong>{{ item.name }}</strong></td>
+          <td>{{ item.city|default:"—" }}</td>
+          <td>{% if item.website_url %}<a href="{{ item.website_url }}" target="_blank" rel="noopener">{{ item.website_url|truncatechars:40 }}</a>{% else %}—{% endif %}</td>
+          <td style="font-size:13px;color:var(--text-muted);">{{ item.reason|default:"—" }}</td>
+          <td>
+            {% if item.was_created %}
+              <span class="badge badge-green">Created</span>
+            {% else %}
+              <span class="badge badge-gray">Duplicate, skipped</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif discovery_request.cron_job_run.status == 'succeeded' %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-icon">&#127970;</div>
+    <h3>No companies found</h3>
+    <p>DeepSeek didn't identify any genuine matching companies in the search results.</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if discovery_request.cron_job_run.status == 'running' %}
+<script>
+  (function () {
+    function pollStatus() {
+      fetch("{% url 'surveillance_cron_status' %}")
+        .then((res) => res.json())
+        .then((data) => {
+          if (!data.running) {
+            // This request's job finished (succeeded/failed/stopped) since we
+            // started polling — reload to pick up the final results from the DB.
+            location.reload();
+            return;
+          }
+          const fill = document.querySelector('.cron-progress-bar-fill');
+          const text = document.querySelector('.cron-progress-text');
+          if (fill && data.total) {
+            const pct = Math.min(100, Math.round((data.current / data.total) * 100));
+            fill.style.width = pct + '%';
+          }
+          if (text) {
+            text.textContent = data.current + (data.total ? ' / ' + data.total : '')
+              + (data.current_label ? ' — ' + data.current_label : '');
+          }
+        })
+        .catch(() => {});
+    }
+    setInterval(pollStatus, 2000);
+  })();
+</script>
+{% endif %}
+{% endblock %}

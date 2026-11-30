@@ -1,0 +1,95 @@
+{% extends "resume/base.html" %}
+{% load factbase_tags %}
+{% block title %}Fact Base — QuickResume{% endblock %}
+{% block page_title %}Fact Base{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'factbase:import_start' %}" class="btn btn-secondary btn-sm">Import a master resume</a>
+<a href="{% url 'factbase:score_preview' %}" class="btn btn-secondary btn-sm">Scoring preview</a>
+<a href="{% url 'factbase:generate' %}" class="btn btn-primary btn-sm">Generate a resume</a>
+{% endblock %}
+{% block content %}
+{% if method != 'new' %}
+<div class="alert alert-warning">Your generation method is <strong>Current</strong>, so resumes are not built from this fact base.
+  Switch to New in <a href="{% url 'settings' %}">Settings</a> to use it.</div>
+{% endif %}
+
+{% if is_empty %}
+<div class="card">
+  <div class="card-title">Start by importing a master resume</div>
+  <p>The fact base holds your experience as separate accomplishments, each with an ID, its metric and scope, tags,
+    and optional phrasings for each role family. It is seeded from one of your master resumes. You review the import
+    before anything is saved, and the master itself is never changed.</p>
+  <a href="{% url 'factbase:import_start' %}" class="btn btn-primary">Import a master resume</a>
+</div>
+{% endif %}
+
+{% for job in jobs %}
+<div class="card">
+  <div class="card-title" style="justify-content:space-between;">
+    <span>{{ job.heading }}</span>
+    <span style="color:var(--text-muted);font-size:12px;">{{ job.meta }}</span>
+  </div>
+  {% if job.tools %}<p class="form-help">Tools used: {{ job.tools }}</p>{% endif %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Default phrasing</th><th>Metric</th><th>Tags</th>
+        {% for key, label in families %}<th title="{{ label }}">{{ key }}</th>{% endfor %}<th></th></tr></thead>
+      <tbody>
+      {% for acc in job.accomplishments.all %}
+        <tr>
+          <td><a href="{% url 'factbase:accomplishment_edit' acc.pk %}">{{ acc.code }}</a></td>
+          <td>{{ acc.fact }}</td>
+          <td style="white-space:nowrap;">{{ acc.metric|default:"—" }}</td>
+          <td style="font-size:12px;">{{ acc.tags|join:", " }}</td>
+          {% for key, label in families %}
+            {% with v=acc.active_by_family|get_item:key %}
+            <td title="{% if v %}{{ v.get_provenance_display }}: {{ v.text }}{% else %}uses default{% endif %}">
+              {% if v %}<span class="badge badge-green">&#10003;</span>{% else %}<span style="color:var(--text-muted);">—</span>{% endif %}
+            </td>
+            {% endwith %}
+          {% endfor %}
+          <td>
+            <form method="post" action="{% url 'factbase:accomplishment_archive' acc.pk %}">{% csrf_token %}
+              <button class="btn btn-secondary btn-sm" type="submit">Archive</button></form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" style="color:var(--text-muted);">No accomplishments.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% if items %}
+<div class="card">
+  <div class="card-title">Other items</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ID</th><th>Kind</th><th>Section</th><th>Content</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      <tr><td>{{ item.code }}</td><td>{{ item.get_kind_display }}</td><td>{{ item.section_title }}</td>
+        <td>{% if item.heading %}<strong>{{ item.heading }}</strong> {{ item.meta }}<br>{% endif %}<span style="white-space:pre-line;">{{ item.text }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if imports %}
+<div class="card">
+  <div class="card-title">Imports</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Master</th><th>Mode</th><th>Family</th><th>Status</th><th>Started</th></tr></thead>
+    <tbody>
+    {% for imp in imports %}
+      <tr><td><a href="{% url 'factbase:import_review' imp.pk %}">{{ imp.master_name }}</a></td>
+        <td>{{ imp.get_mode_display }}</td><td>{{ imp.get_family_display|default:"—" }}</td>
+        <td>{{ imp.get_status_display }}</td><td>{{ imp.created_at|date:"M j, Y g:i a" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}
