@@ -67,55 +67,53 @@ There are two methods, chosen per user on the Settings page:
 are sent to OpenRouter and the model provider you choose. Use an Ollama model
 if you want generation to stay on your machine.
 
-## Quick start
+## Getting started
 
-### No terminal: double-click installer (Mac / Windows)
+Pick the setup that fits:
 
-1. Download this repository (green **Code** button → **Download ZIP**) and
-   unzip it.
-2. Double-click the script for your system:
+| You want to… | Use | Guide |
+|---|---|---|
+| Try it or use it yourself, on your own computer | Local Docker: one container, no login, nothing exposed to the network | [Run it locally](docs/RUN_LOCALLY.md) |
+| Use it from anywhere, or share it with other people | A Linux server with your own domain, HTTPS and real accounts | [Deploy to a server](docs/DEPLOYMENT.md) |
+| Work on the code | Python virtual environment | [Development setup](#development-setup) |
 
-   | Computer | File |
-   |---|---|
-   | Mac | [`deploy-local-mac.command`](deploy-local-mac.command) |
-   | Windows | [`deploy-local-windows.bat`](deploy-local-windows.bat) |
+### Run it locally (short version)
 
-   It installs Docker Desktop if needed, builds a single container with
-   PostgreSQL and the app, and opens <http://localhost:8000>. The first run
-   takes several minutes; later runs take seconds.
-3. Open **Settings** in the app and add an OpenRouter API key (or point it at
-   your Ollama server). There's no account to create: local installs sign you
-   in automatically.
+1. Download this repository (**Code → Download ZIP**) and unzip it.
+2. Start it:
+   - **Mac:** double-click `deploy-local-mac.command` (the first time,
+     right-click it and choose **Open**).
+   - **Windows:** double-click `deploy-local-windows.bat` (if SmartScreen
+     appears, click **More info → Run anyway**).
+   - **Linux, or Docker already installed:** run `./deploy-local.sh`.
 
-First-run security prompts: on a Mac, right-click the `.command` file and
-choose **Open**; on Windows, click **More info → Run anyway** on the
-SmartScreen banner.
+   The script installs Docker if needed, builds QuickResume (5–15 minutes the
+   first time), and opens <http://localhost:8000>.
+3. In the app, open **Settings** and add an OpenRouter API key, or your Ollama
+   address (`http://host.docker.internal:11434`).
 
-After that, the app runs as the `quickresume-local` container in Docker
-Desktop; use its Start/Stop buttons. Your data lives in Docker volumes and
-survives restarts. It's only removed if you delete those volumes (or run
-`docker compose -f docker-compose.local.yml down -v`).
+Your data is kept in Docker volumes, so it survives restarts and updates. The
+[full guide](docs/RUN_LOCALLY.md) covers updating, stopping, backups and
+troubleshooting.
 
-### Already have Docker (including Linux)
+> The local version has no login on purpose and only listens on your own
+> computer. To let anyone else use it, deploy it to a server instead.
+
+### Deploy to a server (short version)
+
+On an Ubuntu server, with a domain on Cloudflare:
 
 ```bash
-./deploy-local.sh
+git clone https://github.com/Aronovartur/quickresume-pub.git quickresume && cd quickresume
 ```
-
-or run the compose file directly:
-
 ```bash
-docker compose -f docker-compose.local.yml up -d --build
+sudo ./deploy.sh --docker
 ```
 
-> Local mode skips the login on purpose. Never expose a local-mode instance
-> beyond your own machine.
-
-### On a server
-
-[`deploy.sh`](deploy.sh) sets up an Ubuntu VPS with Docker Compose (PostgreSQL,
-the app, nginx) behind your own domain, with real accounts and logins. See
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Enter your domain and create an administrator account when asked, then point a
+Cloudflare Tunnel at `http://localhost:80`. HTTPS is required for logins to
+work. The [deployment guide](docs/DEPLOYMENT.md) walks through every step,
+including the tunnel, inviting users, scheduled jobs, backups and updates.
 
 ## Development setup
 
@@ -191,7 +189,8 @@ background workers.
 - [User guide](docs/USER_GUIDE.md): revisions, evidence and claim review,
   section editing, packets, Gmail review, Ollama, interviews, government
   screening questions, company discovery, the browser extension, and more.
-- [Deployment](docs/DEPLOYMENT.md): running it on a VPS, updates, backups.
+- [Run it locally](docs/RUN_LOCALLY.md): Docker on your own computer, step by step.
+- [Deploy to a server](docs/DEPLOYMENT.md): your own domain with HTTPS and accounts, updates, backups.
 - [Feature roadmap](docs/FEATURE_ROADMAP.md) and
   [design specs](docs/specs/).
 
