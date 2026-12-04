@@ -1,5 +1,7 @@
 # QuickResume
 
+> Tailor your resume and cover letter to any job description using any AI model — self-hosted, offline-capable, with ATS checks and a full application tracker.
+
 [![Tests](https://github.com/Aronovartur/quickresume/actions/workflows/tests.yml/badge.svg)](https://github.com/Aronovartur/quickresume/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
