@@ -9,7 +9,9 @@ A self-hosted workspace for job hunting: keep your real experience in one
 place, tailor a resume and cover letter to each job with an AI model, check
 the result, and keep an honest record of what you actually sent.
 
-![QuickResume dashboard showing tailored resumes, job tracking and AI cost stats](docs/samples/dashboard.webp)
+![QuickResume dashboard — AI-generated resume history with model and cost breakdown](docs/samples/dashboard.webp)
+
+![Applications board — pipeline funnel, ATS gap scores, and submission tracking](docs/samples/applications.webp)
 
 > **⚠️ Status:** this is a personal project, largely written with AI coding
 > tools, and it is used by its author day to day. It is **not**
